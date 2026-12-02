@@ -7,22 +7,17 @@
   </picture>
 </a>
 
-Passwordless login with passkeys for [Laravel for Rust](https://github.com/laravel/rust-framework),
-built on [`webauthn-rs`](https://docs.rs/webauthn-rs).
+Passwordless login with passkeys for [Laravel for Rust](https://github.com/laravel/rust-framework), built on [`webauthn-rs`](https://crates.io/crates/webauthn-rs).
 
-Users register passkeys from their settings page, then log in with Face ID, Touch ID, Windows Hello,
-a password manager, or a security key, without typing a username. The routes are opt-in, the
-credentials live in a `passkeys` table, and a small TypeScript package in [`js/`](https://github.com/sanlilab/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) runs the
-browser side.
+Users register passkeys from their settings page, then log in with Face ID, Touch ID, Windows Hello, a password manager, or a security key, without typing a username. The routes are opt-in, the server stores only public keys in a `passkeys` table, each ceremony works once, and logins are rate limited. A small TypeScript package, [`@sanlilab/laravel-passkeys`](https://github.com/sanlilab/laravel-rust-auth/tree/main/crates/laravel-passkeys/js), runs the browser side.
 
-## Installing
+## Installation
 
 ```shell
 cargo add laravel-passkeys
 ```
 
-Register the provider, implement `PasskeyUser` for your user, and add the routes to your `web`
-routes:
+Implement `PasskeyUser` for your user, register the provider, and add the routes to your `web` routes:
 
 ```rust,no_run
 # mod app {
@@ -68,178 +63,45 @@ Application::configure()
     });
 ```
 
-Once the provider is registered, run its migrations to create the `passkeys` table:
+Then run `laravel migrate` to create the `passkeys` table. The relying party defaults to your `APP_URL`, and the application doesn't boot when the settings can't work. With more than one server, use a shared cache store (`CACHE_STORE=database` or `redis`): a ceremony's state waits there between its two requests.
 
-```shell
-laravel migrate
-```
+## Example
 
-`find_for_passkey` is where you keep users out, such as suspended accounts: return `None` and their
-passkeys stop working.
-
-## Routes
-
-| Route | Who | Handler in `laravel_passkeys::handlers` | Does |
-| --- | --- | --- | --- |
-| `POST /passkeys/options` | logged in | `options` | Starts registering a passkey |
-| `POST /passkeys` | logged in | `store` | Verifies and stores it: `{ "name": "MacBook", "credential": ... }` |
-| `GET /passkeys` | logged in | `index` | Lists the user's passkeys |
-| `DELETE /passkeys/{passkey}` | logged in | `destroy` | Deletes one of them |
-| `POST /passkeys/login/options` | anyone | `login_options` | Starts a login with any of the user's passkeys |
-| `POST /passkeys/login` | anyone | `login` | Verifies the passkey and logs its owner in: `{ "credential": ..., "remember": false }` |
-
-Laravel for Rust names a route by its handler, as `route:list` shows and `route!` links, so the
-route Laravel would call `passkeys.index` is `laravel_passkeys::handlers::index`, and
-`passkeys.login.options` is `handlers::login_options`. You may register the handlers yourself under
-other paths. `laravel_passkeys::passkeys(&user)` and `laravel_passkeys::delete(&user, id)` back a
-settings page of your own.
-
-`route.passkeys::<User>()` registers the routes at the end of the statement, so you can give them
-middleware first: `middleware` for every route, `management_middleware` for the four that manage
-the logged-in user's passkeys (it runs after `Authenticate`), and `login_middleware` for the two
-login routes:
-
-```rust,no_run
-# mod app {
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
-# impl laravel_passkeys::PasskeyUser for User {
-#     const PASSKEY_TYPE: &'static str = "user";
-#     fn passkey_username(&self) -> String { self.email.clone() }
-#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
-# }
-# }
-# use app::User;
-# #[laravel::http::middleware]
-# async fn confirm_password(request: laravel::http::Request, next: laravel::http::Next) -> laravel::http::Response { next.run(request).await }
-use laravel::http::middleware::Throttle;
-use laravel::prelude::*;
-use laravel_passkeys::PasskeyRoutes;
-
-pub fn routes(route: &mut Router) {
-    route
-        .passkeys::<User>()
-        .management_middleware(confirm_password)
-        .login_middleware(Throttle::per_minute(10));
-}
-```
-
-Between the options request and the answer, a ceremony's state lives in the cache under a random ID
-that the session holds. Each ceremony works once, even when a client sends the same session cookie
-again, and expires with the browser's five-minute timeout. When more than one server runs the app,
-use a cache store they share (`CACHE_STORE=database` or `redis`); the `discard` store keeps nothing,
-so passkeys can't work with it. A registration belongs to the user who asked for its options.
-
-Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`). An authenticator that keeps a
-signature counter, such as a security key, raises it with every login, and a login whose counter
-isn't above the last one seen is rejected, which catches a cloned authenticator once both copies
-are used. Synced passkeys, such as those in iCloud Keychain or Google Password Manager, keep no
-counter, so this check doesn't apply to them.
-
-Logging in asks for no username, so the registration options require a discoverable passkey
-(`residentKey: "required"`). Any WebAuthn client, such as a native app, may pass them to the
-authenticator unchanged.
-
-## The browser side
-
-The [`js/`](https://github.com/sanlilab/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) folder is an npm package (`@sanlilab/laravel-passkeys`) with two helpers:
+`route.passkeys::<User>()` registers six routes, for registering, listing, and deleting the logged-in user's passkeys, and for logging in. In the browser, two helpers call them:
 
 ```ts
 import { loginWithPasskey, registerPasskey } from "@sanlilab/laravel-passkeys";
 
+// On the settings page, for a logged-in user...
 await registerPasskey("MacBook");
 
+// On the login page...
 const { redirect } = await loginWithPasskey({ remember: true });
 window.location.assign(redirect);
 ```
 
-## Passkeys and two-factor authentication
+A passkey login skips the [`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, because the authenticator already checked the user's biometric or PIN. The `two-factor` feature asks for the code after a passkey too.
 
-A passkey is already two factors: something the user has (the device holding the private key) and
-something they are or know (the biometric or PIN the authenticator checks, which the server requires
-through WebAuthn's user verification). So by default a passkey login skips the
-[`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, even for users who
-turned on TOTP for their password logins.
+## Documentation
 
-To ask for the code after a passkey too, turn on the crate's `two-factor` feature and register the
-routes with `passkeys_with_two_factor`:
+The guides cover every option, error, and limit. They ship inside the crate, in its `docs/` directory, so the copy in your Cargo registry matches the version in your `Cargo.lock`.
+
+- [Installation and Configuration](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/installation.md): your user type, the routes, the table, the relying party, the `PASSKEYS_*` variables, and the cache store.
+- [Registering Passkeys](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/registering.md): the options, the request, what is stored, errors, and password confirmation.
+- [Logging In](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/login.md): the options, what a login checks, the response, and errors.
+- [Managing Passkeys](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/managing.md): listing and deleting, a settings page of your own, middleware, and registering the handlers yourself.
+- [The Browser Package](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/javascript.md): `registerPasskey`, `loginWithPasskey`, autofill, CSRF, and errors.
+- [Passkeys and Two-Factor Authentication](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/two-factor.md): the `two-factor` feature and `passkeys_with_two_factor`.
+- [Security Notes](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/security.md): what is stored, ceremonies, the shared cache, the signature counter, and rate limits.
+- [Testing](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/testing.md): tests without an authenticator, and a software authenticator for full ceremonies.
+
+## Agent skill
+
+The crate also ships an [Agent Skill](https://agentskills.io) that points coding agents at the guides for your installed version and lists the rules they most often get wrong. Install it into your application with:
 
 ```shell
-cargo add laravel-passkeys --features two-factor
+npx skills add sanlilab/laravel-rust-auth --skill laravel-passkeys
 ```
-
-Your user must implement `TwoFactorAuthenticatable` as well. Users with two-factor authentication
-enabled then get a pending challenge instead of a session, and the login answers
-`{ "redirect": "/two-factor-challenge", "two_factor": true }`:
-
-```rust,no_run
-# mod app {
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
-# impl laravel_passkeys::PasskeyUser for User {
-#     const PASSKEY_TYPE: &'static str = "user";
-#     fn passkey_username(&self) -> String { self.email.clone() }
-#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
-# }
-# #[cfg(feature = "two-factor")]
-# impl laravel_two_factor::TwoFactorAuthenticatable for User {
-#     const TWO_FACTOR_TYPE: &'static str = "user";
-#     fn two_factor_account(&self) -> String { self.email.clone() }
-#     async fn find_for_two_factor(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
-# }
-# }
-# use app::User;
-use laravel::prelude::*;
-use laravel_passkeys::PasskeyRoutes;
-# #[cfg(feature = "two-factor")]
-use laravel_two_factor::TwoFactorRoutes;
-
-# #[cfg(feature = "two-factor")]
-pub fn routes(route: &mut Router) {
-    route.passkeys_with_two_factor::<User>();
-    route.two_factor_challenge::<User>();
-}
-```
-
-## Configuration
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `PASSKEYS_RP_ID` | `APP_URL`'s host | The domain passkeys are bound to |
-| `PASSKEYS_ORIGIN` | `APP_URL` | The origin browsers must call from |
-| `PASSKEYS_RP_NAME` | `APP_NAME` | The name browsers show while asking for a passkey |
-| `PASSKEYS_ATTEMPTS_PER_MINUTE` | `10` | Passkey logins each client may attempt per minute |
-| `PASSKEYS_REDIRECT` | `/` | Where the login response sends the browser |
-| `PASSKEYS_TWO_FACTOR_REDIRECT` | `/two-factor-challenge` | Where users who still owe a code go, with `passkeys_with_two_factor` (`two-factor` feature) |
-
-The application fails to boot when these don't form a valid relying party. Browsers only allow
-passkeys on HTTPS origins and on `http://localhost`.
-
-## Cargo features
-
-| Feature | Enables |
-| --- | --- |
-| `two-factor` | `passkeys_with_two_factor` and `handlers::login_with_two_factor`, through `laravel-two-factor` |
-| `database-sqlite` | `laravel-rust/database-sqlite` |
-| `database-postgres` | `laravel-rust/database-postgres` |
-| `database-mysql` | `laravel-rust/database-mysql` |
-
-`two-factor` is off by default, so an app without two-factor authentication doesn't build
-`laravel-two-factor`, `totp-rs` or `qrcode`.
-
-An application needs none of the `database-*` features: its own `laravel-rust` database driver
-feature is enough. They exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't
-compile with its `database` feature unless a driver is enabled too. For the same reason the
-workspace's feature check skips the driverless combinations through `.cargo/hack-flags`, `two-factor`
-on its own among them; the workspace's tests build it with every driver.
 
 ## License
 

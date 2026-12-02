@@ -14,3 +14,5 @@ The first release.
 - The `two-factor` feature, off by default, adds `passkeys_with_two_factor`, whose login sends users with `laravel-two-factor` enabled to its challenge.
 - `PasskeysServiceProvider` registers the `PASSKEYS_*` configuration, the `passkeys` migration and the relying party, and stops the boot when the settings can't work.
 - The `js/` folder holds `@sanlilab/laravel-passkeys`, browser helpers for registering a passkey and logging in with one.
+- Guides in `docs/`, shipped in the crate so they match the installed version: installation and configuration, registering passkeys, logging in, managing passkeys, the browser package, passkeys and two-factor authentication, security notes, and testing. Their Rust examples compile as doctests.
+- An Agent Skill in `skills/laravel-passkeys/`, also shipped in the crate, that points coding agents at the installed guides with `scripts/docs-path.sh`. Install it with `npx skills add sanlilab/laravel-rust-auth --skill laravel-passkeys`.

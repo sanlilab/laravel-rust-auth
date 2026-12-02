@@ -1,0 +1,93 @@
+# Security Notes
+
+- [Introduction](#introduction)
+- [What the server stores](#what-the-server-stores)
+- [What a login checks](#what-a-login-checks)
+- [Ceremonies](#ceremonies)
+    - [More than one server](#more-than-one-server)
+- [The signature counter](#the-signature-counter)
+- [Rate limits](#rate-limits)
+- [What the crate doesn't do](#what-the-crate-doesnt-do)
+
+<a name="introduction"></a>
+## Introduction
+
+This page says plainly what the crate protects against, what it stores, what it limits, and where your application has to do its part. Most of the protection comes from WebAuthn itself: the private key never leaves the user's authenticator, and a browser signs only for the domain the passkey belongs to, so a phishing site can't collect a signature for yours.
+
+<a name="what-the-server-stores"></a>
+## What the server stores
+
+Nothing secret. The `passkeys` table holds each passkey's public key, inside the `webauthn-rs` credential JSON, the SHA-256 of its credential ID, the random user handle, its name, and its counter and timestamps. A copy of the table lets nobody log in, because signing a login needs the private key, which stays on the authenticator. So nothing is encrypted or hashed for secrecy: the credential ID is hashed only so it fits a unique index.
+
+The table still needs protecting from writes. Anyone who can insert a row can add a passkey of their own to any account.
+
+The user handle is a random UUID, not the user's key. The authenticator stores it with the passkey and returns it at each login, and it reveals nothing about the account.
+
+<a name="what-a-login-checks"></a>
+## What a login checks
+
+A login succeeds only when all of these hold:
+
+- The answer belongs to a ceremony this session started in the last five minutes and hasn't used.
+- The passkey is registered, for the route's user type, under the user handle the authenticator returned.
+- `webauthn-rs` verifies the signature with the stored public key, over the session's challenge, from the configured origin, for the configured relying party ID.
+- The authenticator verified the user, with their biometric or PIN. Registration requires the same.
+- `find_for_passkey` returns the owner.
+- The [signature counter](#the-signature-counter) rose, for an authenticator that keeps one.
+
+Logging the user in regenerates the session ID, so a session ID planted before the login can't ride on it. The routes are `web` routes, under the framework's CSRF protection.
+
+<a name="ceremonies"></a>
+## Ceremonies
+
+A ceremony is one registration or one login, from the request for options to the browser's answer. Its state, including the challenge the authenticator must sign, waits in the cache under a random 40-character ID, and the session holds only that ID.
+
+The state stays out of the session on purpose. With the framework's default `cookie` session driver, the session lives in the browser, and every copy of an old cookie still holds what it held. A challenge kept there could be answered again with an old cookie. A cache entry can be taken once. When an answer arrives, the crate takes the entry out of the cache, and when two requests send the same session at once, only the one whose removal succeeded goes on. So:
+
+- Each ceremony works once. An answer that gets as far as verification uses it up, even when it fails.
+- A ceremony expires after five minutes, the browser's default timeout.
+- A registration works only for the user who asked for its options. Another user who gets hold of the session gets `PasskeyError::NoCeremony`.
+
+<a name="more-than-one-server"></a>
+### More than one server
+
+The options and the answer are two requests, and they may reach different servers or processes. The cache must be one they share: set `CACHE_STORE=database` or `CACHE_STORE=redis`. With the `memory` store, the default when `CACHE_STORE` isn't set, an answer that reaches another process than its options fails with `NoCeremony`. With the `discard` store, every answer fails that way, and passkeys can't work at all. The login rate limit has the same need: with the `memory` store, each process counts on its own.
+
+<a name="the-signature-counter"></a>
+## The signature counter
+
+Some authenticators, mostly hardware security keys, keep a counter that rises with every signature, and report it with each login. The crate records the highest counter it has seen for each passkey, and rejects a login whose counter isn't above it.
+
+What it catches: someone who copied the authenticator's private key, if that's possible for the authenticator, and uses the copy. Once both the copy and the original have logged in, one of them reports a counter that isn't above the other's, and that login fails with `PasskeyError::Rejected`.
+
+What it doesn't catch:
+
+- Synced passkeys, such as those in iCloud Keychain or Google Password Manager. They report a counter of `0` on every login, and the check doesn't apply to them. A passkey that once reported a counter above `0` and later reports `0` is rejected.
+- A copy used before the original logs in again. The copy's logins succeed, and the next login of the original is the one rejected.
+- A copy used while the original is never used again.
+
+The crate only rejects the login. It doesn't delete or lock the passkey, and it doesn't tell the user. If you need that, watch for `PasskeyError::Rejected` on `POST /passkeys/login` in your logs.
+
+Two logins with the same security key that race each other, such as from two browser tabs, can see one rejected, when the later signature reaches the server first. Trying again works.
+
+<a name="rate-limits"></a>
+## Rate limits
+
+`POST /passkeys/login` takes an attempt from the client's limit, `PASSKEYS_ATTEMPTS_PER_MINUTE` per IP address, `10` by default, before it reads the body:
+
+- Every request counts, successful logins included, and nothing resets the count.
+- The framework counts with a token bucket: a client can send ten requests at once, and then one more every six seconds.
+- A request over the limit gets a `429 Too Many Requests` with a `Retry-After` header and the framework's `TooManyAttempts` error.
+- The IP address is the one `request.ip()` returns. Behind a load balancer or a proxy, configure the framework's trusted proxies, as its `middleware.md` guide describes, or every client shares the proxy's address and one limit.
+
+Guessing isn't what the limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end.
+
+The other five routes have no limit of their own. `POST /passkeys/login/options` writes a cache entry on every call, so give the login routes a `Throttle` with `login_middleware`. The four management routes need a logged-in user, and you can limit them with `management_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows.
+
+<a name="what-the-crate-doesnt-do"></a>
+## What the crate doesn't do
+
+- It doesn't ask for the password before a passkey is registered or deleted. Add a password confirmation with `management_middleware`, as [Registering Passkeys](registering.md#asking-for-the-password-first) shows.
+- It doesn't recover accounts. A user who loses every device with their passkeys needs another way in, such as their password or a password reset.
+- It doesn't remove a deleted passkey from the user's device, and it doesn't notify the user when a passkey is added or deleted.
+- It doesn't check attestation, so it accepts any authenticator, and can't tell which make or model it is.

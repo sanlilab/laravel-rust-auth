@@ -23,6 +23,34 @@ pub use self::registration::{RegistrationOptions, delete, passkeys};
 pub use self::routes::{PasskeyRoutes, PendingPasskeyRoutes};
 pub use self::user::PasskeyUser;
 
+/// The guides in `docs/`, whose examples compile as doctests.
+#[cfg(doctest)]
+mod guides {
+    #[doc = include_str!("../docs/installation.md")]
+    struct Installation;
+
+    #[doc = include_str!("../docs/registering.md")]
+    struct Registering;
+
+    #[doc = include_str!("../docs/login.md")]
+    struct Login;
+
+    #[doc = include_str!("../docs/managing.md")]
+    struct Managing;
+
+    #[doc = include_str!("../docs/javascript.md")]
+    struct Javascript;
+
+    #[doc = include_str!("../docs/two-factor.md")]
+    struct TwoFactor;
+
+    #[doc = include_str!("../docs/security.md")]
+    struct Security;
+
+    #[doc = include_str!("../docs/testing.md")]
+    struct Testing;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

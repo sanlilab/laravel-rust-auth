@@ -105,11 +105,11 @@ pub fn routes(route: &mut Router) {
     route
         .passkeys::<User>()
         .management_middleware(Throttle::per_minute(30).bucket("passkeys"))
-        .login_middleware(Throttle::per_minute(20).bucket("passkey-login"));
+        .login_middleware(Throttle::per_minute(600).bucket("passkey-login").global());
 }
 ```
 
-[Registering Passkeys](registering.md#asking-for-the-password-first) shows a password confirmation middleware for `management_middleware`, and [Security Notes](security.md#rate-limits) explains why the login options need a `Throttle`.
+[Registering Passkeys](registering.md#asking-for-the-password-first) shows a password confirmation middleware for `management_middleware`, and [Security Notes](security.md#rate-limits) describes the limits each client already has on the login routes. The global `Throttle` above adds a cap across all clients.
 
 `PasskeyRoutes` is implemented for the framework's `Router` only.
 

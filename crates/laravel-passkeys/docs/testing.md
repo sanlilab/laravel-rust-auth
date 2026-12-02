@@ -233,4 +233,4 @@ async fn passkey_logins_are_throttled(app: Application) {
 }
 ```
 
-Each test runs its own application, and the application's `src/testing.rs` sets `CACHE_STORE=memory`, so one test's attempts never reach another.
+Requests for login options count against a limit of their own, `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE`, `30` by default, and every login asks for options first. Each test runs its own application, and the application's `src/testing.rs` sets `CACHE_STORE=memory`, so one test's attempts never reach another.

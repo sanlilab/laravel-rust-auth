@@ -23,6 +23,15 @@ async fn a_limit_of_zero_attempts_stops_the_application_from_booting() {
 }
 
 #[laravel::test]
+async fn a_limit_of_zero_login_options_stops_the_application_from_booting() {
+    let error = boot_error("PASSKEYS_LOGIN_OPTIONS_PER_MINUTE", "0")
+        .await
+        .expect("booting should fail");
+
+    assert!(error.contains("PASSKEYS_LOGIN_OPTIONS_PER_MINUTE"), "{error}");
+}
+
+#[laravel::test]
 async fn an_origin_that_isnt_a_url_stops_the_application_from_booting() {
     let error = boot_error("PASSKEYS_ORIGIN", "not a url")
         .await

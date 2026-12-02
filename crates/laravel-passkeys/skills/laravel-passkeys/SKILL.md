@@ -32,10 +32,10 @@ Sessions, caching, and CSRF are the framework's: read its `session.md`, `cache.m
 
 - Register `PasskeysServiceProvider`, and `route.passkeys::<User>()` inside `routing.web`, never the `api` group: the ceremonies keep their ID in the session.
 - Give every user type its own `PASSKEY_TYPE`, and keep users out by returning `None` from `find_for_passkey`.
-- Use `CACHE_STORE=database` or `redis` whenever the application runs on more than one server or process. Ceremony state and the login rate limit live in the cache, and with `memory` an answer that reaches another process fails with `NoCeremony`. `discard` breaks passkeys entirely.
+- Use `CACHE_STORE=database` or `redis` whenever the application runs on more than one server or process. Ceremony state and the login rate limits live in the cache, and with `memory` an answer that reaches another process fails with `NoCeremony`. `discard` breaks passkeys entirely.
 - Choose the relying party ID (`PASSKEYS_RP_ID`, default `APP_URL`'s host) before users register passkeys, and never change it: passkeys bound to the old ID stop working. Use `http://localhost`, not `127.0.0.1`, in development.
 - Use the browser package, or send the exact bodies the guides describe. Every answer needs fresh options from the same session: never cache or reuse options.
-- Put a password confirmation in `management_middleware`, and a `Throttle` in `login_middleware`: the crate limits only `POST /passkeys/login`, per IP. Configure trusted proxies behind a load balancer.
+- Put a password confirmation in `management_middleware`. The crate already limits both login routes per IP, with `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` and `PASSKEYS_ATTEMPTS_PER_MINUTE`; a `Throttle` in `login_middleware` is for a cap across all clients. Configure trusted proxies behind a load balancer.
 - A passkey login skips the two-factor challenge. Only `passkeys_with_two_factor`, with the `two-factor` feature, asks for the code, and its response then has `"two_factor": true`. Follow `redirect` in the browser either way.
 - When the routes live under a prefix, such as inside `route.prefix("/account")`, pass the matching `prefix` to the browser helpers, such as `{ prefix: "/account/passkeys" }`.
 - In tests, use `acting_as` for the management routes, and the software authenticator from `webauthn-authenticator-rs` for full ceremonies, with `APP_URL=http://localhost`. Carry the options response's cookies to the answer with `with_cookies_from`.

@@ -32,6 +32,10 @@ pub struct PasskeysConfig {
     #[env("PASSKEYS_ATTEMPTS_PER_MINUTE", default = 10)]
     pub attempts_per_minute: u32,
 
+    /// Passkey logins each client may start per minute, by asking for login options.
+    #[env("PASSKEYS_LOGIN_OPTIONS_PER_MINUTE", default = 30)]
+    pub login_options_per_minute: u32,
+
     /// Where the login response tells the browser to go after a passkey login.
     #[env("PASSKEYS_REDIRECT", default = "/")]
     pub redirect: String,

@@ -61,7 +61,14 @@ struct PasskeyLogin {
 }
 
 /// Starts a login with any of the user's passkeys, keeping the ceremony for the session.
-pub(crate) async fn start(session: &Session) -> laravel::Result<LoginOptions> {
+pub(crate) async fn start(session: &Session, request: &Request) -> laravel::Result<LoginOptions> {
+    let per_minute = laravel::config().section::<PasskeysConfig>().login_options_per_minute;
+    rate_limit::attempt(
+        &format!("passkeys:login-options:{}", request.ip()),
+        Limit::per_minute(per_minute),
+    )
+    .await??;
+
     let relying_party = laravel::resolve::<RelyingParty>().await?;
 
     let (options, state) = relying_party

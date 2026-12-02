@@ -2,6 +2,7 @@
 
 mod common;
 
+use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel_passkeys::PasskeyError;
 
@@ -162,6 +163,33 @@ async fn a_passkey_of_a_user_who_may_not_log_in_is_rejected(app: Application) ->
     laravel::model::update!(user { suspended: true }).await?;
 
     browser.log_in(&app).await?.assert_unprocessable().assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::with_database_cache)]
+async fn a_client_asking_for_login_options_too_often_is_throttled_before_anything_is_stored(
+    app: Application,
+) -> laravel::Result<()> {
+    for _ in 0..30 {
+        app.post("/passkeys/login/options").await.assert_ok();
+    }
+    let entries = common::cache_entries().await?;
+
+    app.post("/passkeys/login/options")
+        .await
+        .assert_too_many_requests()
+        .assert_error::<TooManyAttempts>();
+
+    assert_eq!(
+        common::cache_entries().await?,
+        entries,
+        "a refused request stores no ceremony"
+    );
+    app.post("/passkeys/login/options")
+        .with_ip([203, 0, 113, 7])
+        .await
+        .assert_ok();
 
     Ok(())
 }

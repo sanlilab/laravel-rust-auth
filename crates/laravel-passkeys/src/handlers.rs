@@ -81,9 +81,10 @@ pub async fn destroy<U: PasskeyUser>(
 ///
 /// # Errors
 ///
-/// Fails when the options can't be built.
-pub async fn login_options(session: Session) -> laravel::Result<Json<LoginOptions>> {
-    Ok(Json(login::start(&session).await?))
+/// Fails with a `429` after too many requests from the client, and when the options can't be
+/// built.
+pub async fn login_options(session: Session, request: Request) -> laravel::Result<Json<LoginOptions>> {
+    Ok(Json(login::start(&session, &request).await?))
 }
 
 /// `POST /passkeys/login`: verifies the browser's passkey and logs its owner in. The body is

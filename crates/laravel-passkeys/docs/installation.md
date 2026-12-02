@@ -174,10 +174,11 @@ The crate reads these environment variables into the `PasskeysConfig` section:
 | `PASSKEYS_ORIGIN` | `origin` | The one origin browsers may call from | `APP_URL` |
 | `PASSKEYS_RP_NAME` | `relying_party_name` | The name browsers show while asking for a passkey | `APP_NAME` |
 | `PASSKEYS_ATTEMPTS_PER_MINUTE` | `attempts_per_minute` | Passkey logins each client may attempt per minute | `10` |
+| `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` | `login_options_per_minute` | Passkey logins each client may start per minute, by asking for login options | `30` |
 | `PASSKEYS_REDIRECT` | `redirect` | Where the login response sends the browser | `/` |
 | `PASSKEYS_TWO_FACTOR_REDIRECT` | `two_factor_redirect` | Where users who still owe a two-factor code go, with the [`two-factor` feature](two-factor.md) | `/two-factor-challenge` |
 
-[Security Notes](security.md#rate-limits) describes how login attempts are counted.
+[Security Notes](security.md#rate-limits) describes how the two login limits count.
 
 <a name="checks-at-boot"></a>
 ### Checks at boot
@@ -186,7 +187,7 @@ The provider builds the relying party when the application boots, so settings th
 
 - The origin isn't a URL, or has no host.
 - The relying party ID isn't the origin's host or a domain it belongs to, or the origin's host is an IP address.
-- `PASSKEYS_ATTEMPTS_PER_MINUTE` is `0`, which would refuse every login.
+- `PASSKEYS_ATTEMPTS_PER_MINUTE` or `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` is `0`, which would refuse every login.
 
 <a name="overriding-configuration-in-code"></a>
 ### Overriding configuration in code
@@ -213,7 +214,7 @@ Read the section anywhere with `laravel::config().section::<PasskeysConfig>()`, 
 <a name="the-cache-store"></a>
 ## The cache store
 
-Between the request for options and the browser's answer, a ceremony's state waits in the default cache store, and the login rate limit counts there too. When the application runs on more than one server or process, the cache must be one they share: set `CACHE_STORE=database` or `CACHE_STORE=redis`. With the `memory` store, the default when `CACHE_STORE` isn't set, an answer that reaches another server than its options fails with `PasskeyError::NoCeremony`. With the `discard` store, every answer fails that way. [Security Notes](security.md#ceremonies) explains why the state lives in the cache.
+Between the request for options and the browser's answer, a ceremony's state waits in the default cache store, and the login rate limits count there too. When the application runs on more than one server or process, the cache must be one they share: set `CACHE_STORE=database` or `CACHE_STORE=redis`. With the `memory` store, the default when `CACHE_STORE` isn't set, an answer that reaches another server than its options fails with `PasskeyError::NoCeremony`. With the `discard` store, every answer fails that way. [Security Notes](security.md#ceremonies) explains why the state lives in the cache.
 
 <a name="cargo-features"></a>
 ## Cargo features

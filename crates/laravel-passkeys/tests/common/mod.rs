@@ -102,6 +102,16 @@ pub(crate) fn with_cookie_sessions() -> Application {
     configure().with_env("SESSION_DRIVER", "cookie").create()
 }
 
+/// The `database` cache store, so a test can count the entries the routes leave in the cache.
+pub(crate) fn with_database_cache() -> Application {
+    configure().with_env("CACHE_STORE", "database").create()
+}
+
+/// Every entry in the cache: ceremonies and rate limit counts alike.
+pub(crate) async fn cache_entries() -> laravel::Result<u64> {
+    laravel::db::table("cache").count().await
+}
+
 pub(crate) async fn user(email: &str) -> laravel::Result<User> {
     create!(User {
         email,

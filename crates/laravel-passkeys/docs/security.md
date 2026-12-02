@@ -51,7 +51,7 @@ The state stays out of the session on purpose. With the framework's default `coo
 <a name="more-than-one-server"></a>
 ### More than one server
 
-The options and the answer are two requests, and they may reach different servers or processes. The cache must be one they share: set `CACHE_STORE=database` or `CACHE_STORE=redis`. With the `memory` store, the default when `CACHE_STORE` isn't set, an answer that reaches another process than its options fails with `NoCeremony`. With the `discard` store, every answer fails that way, and passkeys can't work at all. The login rate limit has the same need: with the `memory` store, each process counts on its own.
+The options and the answer are two requests, and they may reach different servers or processes. The cache must be one they share: set `CACHE_STORE=database` or `CACHE_STORE=redis`. With the `memory` store, the default when `CACHE_STORE` isn't set, an answer that reaches another process than its options fails with `NoCeremony`. With the `discard` store, every answer fails that way, and passkeys can't work at all. The login rate limits have the same need: with the `memory` store, each process counts on its own.
 
 <a name="the-signature-counter"></a>
 ## The signature counter
@@ -73,16 +73,23 @@ Two logins with the same security key that race each other, such as from two bro
 <a name="rate-limits"></a>
 ## Rate limits
 
-`POST /passkeys/login` takes an attempt from the client's limit, `PASSKEYS_ATTEMPTS_PER_MINUTE` per IP address, `10` by default, before it reads the body:
+The two login routes are open to anyone, so each counts the client's requests, per IP address, before it does any work:
 
-- Every request counts, successful logins included, and nothing resets the count.
-- The framework counts with a token bucket: a client can send ten requests at once, and then one more every six seconds.
-- A request over the limit gets a `429 Too Many Requests` with a `Retry-After` header and the framework's `TooManyAttempts` error.
+| Route | Limit | Default | Counts |
+| --- | --- | --- | --- |
+| `POST /passkeys/login/options` | `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` | `30` | Every request |
+| `POST /passkeys/login` | `PASSKEYS_ATTEMPTS_PER_MINUTE` | `10` | Every request, successful logins included |
+
+- Nothing resets a count.
+- The framework counts with a token bucket: a client with a limit of ten can send ten requests at once, and then one more every six seconds.
+- A request over the limit gets a `429 Too Many Requests` with a `Retry-After` header and the framework's `TooManyAttempts` error. It stores no ceremony, reads no body, and verifies nothing.
 - The IP address is the one `request.ip()` returns. Behind a load balancer or a proxy, configure the framework's trusted proxies, as its `middleware.md` guide describes, or every client shares the proxy's address and one limit.
 
-Guessing isn't what the limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end.
+The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A client with many addresses gets a limit for each. To cap passkey logins across all clients, add a global `Throttle` with `login_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows. The options limit is the higher one because every login starts with options, successful logins included, and a login page that offers passkeys in its autofill asks for options on every visit.
 
-The other five routes have no limit of their own. `POST /passkeys/login/options` writes a cache entry on every call, so give the login routes a `Throttle` with `login_middleware`. The four management routes need a logged-in user, and you can limit them with `management_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows.
+Guessing isn't what the login limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end.
+
+The four management routes need a logged-in user and have no limit of their own. Limit them with `management_middleware`.
 
 <a name="what-the-crate-doesnt-do"></a>
 ## What the crate doesn't do

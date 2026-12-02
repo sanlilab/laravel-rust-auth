@@ -36,8 +36,8 @@ pub struct PasskeysConfig {
     #[env("PASSKEYS_REDIRECT", default = "/")]
     pub redirect: String,
 
-    /// Where the login response sends users who still owe a two-factor code, with
-    /// [`PasskeyRoutes::passkeys_with_two_factor`](crate::PasskeyRoutes::passkeys_with_two_factor).
+    /// Where the login response sends users who still owe a two-factor code, with the routes
+    /// that `passkeys_with_two_factor` registers under the `two-factor` feature.
     #[env("PASSKEYS_TWO_FACTOR_REDIRECT", default = "/two-factor-challenge")]
     pub two_factor_redirect: String,
 }

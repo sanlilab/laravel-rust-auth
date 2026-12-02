@@ -29,5 +29,8 @@ async fn an_origin_that_isnt_a_url_stops_the_application_from_booting() {
         .expect("booting should fail");
 
     assert!(error.contains("the origin `not a url`"), "{error}");
-    assert!(error.contains("relative URL without a base"), "the URL parser's reason is kept: {error}");
+    assert!(
+        error.contains("relative URL without a base"),
+        "the URL parser's reason is kept: {error}"
+    );
 }

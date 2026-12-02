@@ -1,1 +1,1 @@
---exclude-no-default-features --exclude-features default
+--exclude-no-default-features --exclude-features default,two-factor

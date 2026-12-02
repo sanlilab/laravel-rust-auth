@@ -9,6 +9,7 @@ use laravel::auth::{Auth, Authenticated};
 use laravel::http::{Created, Json, NoContent, Request};
 use laravel::routing::Params;
 use laravel::session::Session;
+#[cfg(feature = "two-factor")]
 use laravel_two_factor::{self as two_factor, TwoFactorAuthenticatable};
 
 use crate::credential::RegisteredPasskey;
@@ -89,7 +90,8 @@ pub async fn login_options(session: Session) -> laravel::Result<Json<LoginOption
 /// `{ "credential": ..., "remember": false }`.
 ///
 /// A passkey proves both possession of a device and the user's presence or biometrics, so this
-/// login skips the two-factor challenge. Use [`login_with_two_factor`] to ask for it anyway.
+/// login skips the two-factor challenge. Use `login_with_two_factor`, with the `two-factor`
+/// feature, to ask for it anyway.
 ///
 /// # Errors
 ///
@@ -114,6 +116,8 @@ pub async fn login<U: PasskeyUser>(
 /// # Errors
 ///
 /// Fails as [`login`] does.
+#[cfg(feature = "two-factor")]
+#[cfg_attr(docsrs, doc(cfg(feature = "two-factor")))]
 pub async fn login_with_two_factor<U: PasskeyUser + TwoFactorAuthenticatable>(
     auth: Auth<U>,
     session: Session,

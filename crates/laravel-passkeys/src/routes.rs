@@ -3,6 +3,7 @@ use std::fmt;
 use laravel::auth::Authenticate;
 use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use laravel::routing::{Handler, Router};
+#[cfg(feature = "two-factor")]
 use laravel_two_factor::TwoFactorAuthenticatable;
 
 use crate::handlers;
@@ -66,6 +67,8 @@ pub trait PasskeyRoutes: sealed::Sealed {
 
     /// Registers the passkey routes, but a passkey login of a user with two-factor
     /// authentication enabled waits for their code, as with a password.
+    #[cfg(feature = "two-factor")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "two-factor")))]
     fn passkeys_with_two_factor<U: PasskeyUser + TwoFactorAuthenticatable>(&mut self) -> PendingPasskeyRoutes<'_>;
 }
 
@@ -77,6 +80,7 @@ impl PasskeyRoutes for Router {
         })
     }
 
+    #[cfg(feature = "two-factor")]
     fn passkeys_with_two_factor<U: PasskeyUser + TwoFactorAuthenticatable>(&mut self) -> PendingPasskeyRoutes<'_> {
         PendingPasskeyRoutes::new(self, |route, management, login| {
             register_management::<U>(route, management);

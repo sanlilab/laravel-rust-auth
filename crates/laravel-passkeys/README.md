@@ -160,9 +160,15 @@ through WebAuthn's user verification). So by default a passkey login skips the
 [`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, even for users who
 turned on TOTP for their password logins.
 
-To ask for the code after a passkey too, register the routes with `passkeys_with_two_factor`. Your
-user must implement `TwoFactorAuthenticatable` as well. Users with two-factor authentication enabled
-then get a pending challenge instead of a session, and the login answers
+To ask for the code after a passkey too, turn on the crate's `two-factor` feature and register the
+routes with `passkeys_with_two_factor`:
+
+```shell
+cargo add laravel-passkeys --features two-factor
+```
+
+Your user must implement `TwoFactorAuthenticatable` as well. Users with two-factor authentication
+enabled then get a pending challenge instead of a session, and the login answers
 `{ "redirect": "/two-factor-challenge", "two_factor": true }`:
 
 ```rust,no_run
@@ -178,6 +184,7 @@ then get a pending challenge instead of a session, and the login answers
 #     fn passkey_username(&self) -> String { self.email.clone() }
 #     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 # }
+# #[cfg(feature = "two-factor")]
 # impl laravel_two_factor::TwoFactorAuthenticatable for User {
 #     const TWO_FACTOR_TYPE: &'static str = "user";
 #     fn two_factor_account(&self) -> String { self.email.clone() }
@@ -187,8 +194,10 @@ then get a pending challenge instead of a session, and the login answers
 # use app::User;
 use laravel::prelude::*;
 use laravel_passkeys::PasskeyRoutes;
+# #[cfg(feature = "two-factor")]
 use laravel_two_factor::TwoFactorRoutes;
 
+# #[cfg(feature = "two-factor")]
 pub fn routes(route: &mut Router) {
     route.passkeys_with_two_factor::<User>();
     route.two_factor_challenge::<User>();
@@ -204,23 +213,28 @@ pub fn routes(route: &mut Router) {
 | `PASSKEYS_RP_NAME` | `APP_NAME` | The name browsers show while asking for a passkey |
 | `PASSKEYS_ATTEMPTS_PER_MINUTE` | `10` | Passkey logins each client may attempt per minute |
 | `PASSKEYS_REDIRECT` | `/` | Where the login response sends the browser |
-| `PASSKEYS_TWO_FACTOR_REDIRECT` | `/two-factor-challenge` | Where users who still owe a code go, with `passkeys_with_two_factor` |
+| `PASSKEYS_TWO_FACTOR_REDIRECT` | `/two-factor-challenge` | Where users who still owe a code go, with `passkeys_with_two_factor` (`two-factor` feature) |
 
 The application fails to boot when these don't form a valid relying party. Browsers only allow
 passkeys on HTTPS origins and on `http://localhost`.
 
 ## Cargo features
 
-An application needs none of these: its own `laravel-rust` database driver feature is enough. They
-exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database`
-feature unless a driver is enabled too. For the same reason the workspace's feature check skips the
-driverless combinations through `.cargo/hack-flags`.
-
 | Feature | Enables |
 | --- | --- |
+| `two-factor` | `passkeys_with_two_factor` and `handlers::login_with_two_factor`, through `laravel-two-factor` |
 | `database-sqlite` | `laravel-rust/database-sqlite` |
 | `database-postgres` | `laravel-rust/database-postgres` |
 | `database-mysql` | `laravel-rust/database-mysql` |
+
+`two-factor` is off by default, so an app without two-factor authentication doesn't build
+`laravel-two-factor`, `totp-rs` or `qrcode`.
+
+An application needs none of the `database-*` features: its own `laravel-rust` database driver
+feature is enough. They exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't
+compile with its `database` feature unless a driver is enabled too. For the same reason the
+workspace's feature check skips the driverless combinations through `.cargo/hack-flags`, `two-factor`
+on its own among them; the workspace's tests build it with every driver.
 
 ## License
 

@@ -7,7 +7,8 @@ use laravel::model::{create, model};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_passkeys::{PasskeyRoutes, PasskeyUser, PasskeysServiceProvider};
-use laravel_two_factor::{TwoFactorAuthenticatable, TwoFactorRoutes, TwoFactorServiceProvider};
+#[cfg(feature = "two-factor")]
+use laravel_two_factor::{TwoFactorAuthenticatable, TwoFactorServiceProvider};
 use serde_json::Value;
 use webauthn_authenticator_rs::WebauthnAuthenticator;
 use webauthn_authenticator_rs::prelude::{CreationChallengeResponse, RequestChallengeResponse, Url};
@@ -40,6 +41,7 @@ impl PasskeyUser for User {
     }
 }
 
+#[cfg(feature = "two-factor")]
 impl TwoFactorAuthenticatable for User {
     const TWO_FACTOR_TYPE: &'static str = "user";
 
@@ -52,7 +54,7 @@ impl TwoFactorAuthenticatable for User {
     }
 }
 
-async fn whoami(auth: Auth<User>) -> laravel::Result<String> {
+pub(crate) async fn whoami(auth: Auth<User>) -> laravel::Result<String> {
     Ok(auth.user().await?.map_or_default(|user| user.email))
 }
 
@@ -62,7 +64,9 @@ pub(crate) fn base() -> ApplicationBuilder {
         .with_env("DATABASE_URL", database_url())
         .with_env("APP_URL", ORIGIN)
         .with_providers(|providers| {
-            providers.add(PasskeysServiceProvider).add(TwoFactorServiceProvider);
+            providers.add(PasskeysServiceProvider);
+            #[cfg(feature = "two-factor")]
+            providers.add(TwoFactorServiceProvider);
         })
         .with_migrations(laravel::db::migrations!("tests/migrations"))
         .with_auth(|auth, _| {
@@ -96,18 +100,6 @@ pub(crate) fn create() -> Application {
 /// what the session held when it was sent, so a client can send it again.
 pub(crate) fn with_cookie_sessions() -> Application {
     configure().with_env("SESSION_DRIVER", "cookie").create()
-}
-
-pub(crate) fn with_two_factor() -> Application {
-    base()
-        .with_routing(|routing, _| {
-            routing.web(|route| {
-                route.passkeys_with_two_factor::<User>();
-                route.two_factor_challenge::<User>();
-                route.get("/whoami", whoami).middleware(Authenticate);
-            });
-        })
-        .create()
 }
 
 pub(crate) async fn user(email: &str) -> laravel::Result<User> {

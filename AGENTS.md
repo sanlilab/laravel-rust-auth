@@ -8,7 +8,8 @@ Community authentication packages for Laravel for Rust (`laravel-rust`, pinned 0
 
 ## Read before writing code
 
-- Framework docs for the installed version: `~/.cargo/registry/src/index.crates.io-*/laravel-rust-<version>/docs/`. Start with `packages.md`, `authentication.md`, `authorization.md`, `middleware.md`, `session.md`, `migrations.md`, `models.md`, `testing.md`. Never guess APIs from PHP Laravel or other Rust frameworks.
+- Framework docs for the installed version: `~/.cargo/registry/src/index.crates.io-*/laravel-rust-<version>/docs/`. Start with `packages.md`, `authentication.md`, `authorization.md`, `middleware.md`, `session.md`, `migrations.md`, `models.md`, `testing.md`.
+- Never guess a framework API from PHP Laravel or from another Rust framework. Read the docs, then the framework source.
 
 ## Skills
 

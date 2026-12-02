@@ -97,6 +97,40 @@ async fn a_signature_for_another_challenge_is_rejected(app: Application) -> lara
     Ok(())
 }
 
+#[laravel::test(app = common::with_database_cache)]
+async fn asking_for_login_options_again_replaces_the_sessions_ceremony(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    let first = app
+        .post("/passkeys/login/options")
+        .header("accept", "application/json")
+        .await;
+    first.assert_ok();
+    let entries = common::cache_entries().await?;
+
+    let again = app
+        .post("/passkeys/login/options")
+        .with_cookies_from(&first)
+        .header("accept", "application/json")
+        .await;
+
+    again.assert_ok();
+    assert_eq!(
+        common::cache_entries().await?,
+        entries,
+        "the earlier ceremony left the cache"
+    );
+    let credential = browser.get(&again.json())?;
+    app.post("/passkeys/login")
+        .with_cookies_from(&again)
+        .json(json!({ "credential": credential }))
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn a_login_challenge_works_once(app: Application) -> laravel::Result<()> {
     login_challenge_works_once(&app).await

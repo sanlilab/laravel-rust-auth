@@ -23,7 +23,7 @@ Both routes are open to guests. Register them with your `web` routes, because th
 
 `POST /passkeys/login/options` takes no body. It answers with WebAuthn's `CredentialRequestOptions` as JSON, which the `LoginOptions` type serializes to: `{ "publicKey": { "challenge": ..., "userVerification": "required", ... }, "mediation": "conditional" }`, with binary fields in base64url. `allowCredentials` is empty, so the browser offers every passkey the user has for your site. `mediation: "conditional"` lets a client offer them in the autofill of the username field. The browser package sends it only when you ask for autofill.
 
-The server keeps the ceremony's state for five minutes, for this session. Asking for options again points the session at a new ceremony. Each request counts against the client's [options limit](security.md#rate-limits), and a client that has used it up gets a `429` before anything is stored.
+The server keeps the ceremony's state for five minutes, for this session. Asking for options again replaces the session's ceremony: the earlier one is deleted, and its challenge can't be answered anymore. Each request counts against the client's [options limit](security.md#rate-limits), and a client that has used it up gets a `429` before anything is stored.
 
 <a name="verifying-the-passkey"></a>
 ## Verifying the passkey

@@ -31,7 +31,7 @@ The options ask for:
 - None of the user's existing passkeys, listed in `excludeCredentials`, so the browser refuses to register a second passkey on an authenticator that already holds one.
 - A user handle, `user.id`. It's a random UUID, not the user's key, generated for the user's first passkey and reused for the others while any remain. It reveals nothing about the account.
 
-The server keeps the state of the ceremony for five minutes, the browser's default timeout, and for this session and this user only. [Security Notes](security.md#ceremonies) describes how.
+The server keeps the state of the ceremony for five minutes, the browser's default timeout, and for this session and this user only. Asking for options again replaces the session's earlier registration. [Security Notes](security.md#ceremonies) describes how.
 
 <a name="storing-the-passkey"></a>
 ## Storing the passkey

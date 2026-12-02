@@ -6,11 +6,18 @@ use webauthn_rs::DEFAULT_AUTHENTICATOR_TIMEOUT;
 
 use crate::error::PasskeyError;
 
-/// Keeps a ceremony's state in the cache under a random ID, and puts the ID in the session.
+/// Keeps a ceremony's state in the cache under a random ID, and puts the ID in the session,
+/// replacing the session's earlier ceremony of the same kind.
 ///
 /// The session holds only the ID because a session in a cookie lives on in every copy of that
-/// cookie, so a state kept there could be used again. A cache entry can be taken once.
+/// cookie, so a state kept there could be used again. A cache entry can be taken once, and a new
+/// ID per ceremony keeps it that way: an ID never names a second state. Two requests that start
+/// a ceremony for the same session at once, or with an old copy of a cookie session, can leave an
+/// earlier entry behind until it expires.
 pub(crate) async fn start<T: Serialize + Sync>(session: &Session, slot: &str, state: &T) -> laravel::Result<()> {
+    if let Some(earlier) = session.get::<String>(slot) {
+        cache::forget(&key(&earlier)).await?;
+    }
     let id = laravel::str::random(40);
     cache::put(&key(&id), state, DEFAULT_AUTHENTICATOR_TIMEOUT).await?;
     session.put(slot, id);

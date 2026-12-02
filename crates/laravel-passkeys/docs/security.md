@@ -28,7 +28,7 @@ The user handle is a random UUID, not the user's key. The authenticator stores i
 
 A login succeeds only when all of these hold:
 
-- The answer belongs to a ceremony this session started in the last five minutes and hasn't used.
+- The answer belongs to the latest ceremony this session started, in the last five minutes, and hasn't used it.
 - The passkey is registered, for the route's user type, under the user handle the authenticator returned.
 - `webauthn-rs` verifies the signature with the stored public key, over the session's challenge, from the configured origin, for the configured relying party ID.
 - The authenticator verified the user, with their biometric or PIN. Registration requires the same.
@@ -46,6 +46,7 @@ The state stays out of the session on purpose. With the framework's default `coo
 
 - Each ceremony works once. An answer that gets as far as verification uses it up, even when it fails.
 - A ceremony expires after five minutes, the browser's default timeout.
+- A session holds at most one ceremony of each kind: one login and one registration. Asking for options again deletes the session's earlier ceremony, so its challenge can't be answered anymore. Two requests for options that send the same session at once, or a request that sends an old copy of a `cookie` session, can leave an earlier ceremony behind until it expires.
 - A registration works only for the user who asked for its options. Another user who gets hold of the session gets `PasskeyError::NoCeremony`.
 
 <a name="more-than-one-server"></a>
@@ -85,7 +86,7 @@ The two login routes are open to anyone, so each counts the client's requests, p
 - A request over the limit gets a `429 Too Many Requests` with a `Retry-After` header and the framework's `TooManyAttempts` error. It stores no ceremony, reads no body, and verifies nothing.
 - The IP address is the one `request.ip()` returns. Behind a load balancer or a proxy, configure the framework's trusted proxies, as its `middleware.md` guide describes, or every client shares the proxy's address and one limit.
 
-The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A client with many addresses gets a limit for each. To cap passkey logins across all clients, add a global `Throttle` with `login_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows. The options limit is the higher one because every login starts with options, successful logins included, and a login page that offers passkeys in its autofill asks for options on every visit.
+The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A session keeps only its latest ceremony, as [Ceremonies](#ceremonies) explains, so only requests that start new sessions add to the count. A client with many addresses gets a limit for each. To cap passkey logins across all clients, add a global `Throttle` with `login_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows. The options limit is the higher one because every login starts with options, successful logins included, and a login page that offers passkeys in its autofill asks for options on every visit.
 
 Guessing isn't what the login limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end.
 

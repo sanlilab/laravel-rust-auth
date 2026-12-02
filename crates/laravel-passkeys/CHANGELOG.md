@@ -8,7 +8,7 @@ The first release.
 
 - `PasskeyRoutes::passkeys` registers six routes for registering, listing, deleting and logging in with discoverable passkeys, and lets the application give middleware to every route, to the four that manage passkeys, or to the two login routes. The handlers live in `handlers`, and `passkeys(&user)` and `delete(&user, id)` back a settings page of the application's own.
 - The options handlers return `RegistrationOptions` and `LoginOptions`, which serialize as WebAuthn's JSON and keep `webauthn-rs` types out of the public API.
-- A ceremony's state waits in the cache under a random ID that the session holds, and works once, even when a client sends the same session cookie again. A registration belongs to the user who asked for its options.
+- A ceremony's state waits in the cache under a random ID that the session holds, and works once, even when a client sends the same session cookie again. Asking for options again replaces the session's earlier ceremony, so a session holds at most one login and one registration. A registration belongs to the user who asked for its options.
 - A login whose signature counter isn't above the last one seen is rejected, for authenticators that keep a counter. Both login routes are rate limited per client before they do any work: requests for login options by `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE`, so a client can't fill the cache with ceremonies, and login attempts by `PASSKEYS_ATTEMPTS_PER_MINUTE`.
 - Each user type names itself with `PASSKEY_TYPE`, which has no default, and a passkey logs in only users of its type and user handle.
 - The `two-factor` feature, off by default, adds `passkeys_with_two_factor`, whose login sends users with `laravel-two-factor` enabled to its challenge.

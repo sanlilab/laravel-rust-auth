@@ -125,6 +125,36 @@ async fn registration_ceremony_works_once(app: &Application) -> laravel::Result<
     Ok(())
 }
 
+#[laravel::test(app = common::with_database_cache)]
+async fn asking_for_registration_options_again_replaces_the_sessions_ceremony(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let first = app.post("/passkeys/options").acting_as(&user).await;
+    first.assert_ok();
+    let entries = common::cache_entries().await?;
+
+    let again = app
+        .post("/passkeys/options")
+        .acting_as(&user)
+        .with_cookies_from(&first)
+        .await;
+
+    again.assert_ok();
+    assert_eq!(
+        common::cache_entries().await?,
+        entries,
+        "the earlier ceremony left the cache"
+    );
+    let credential = Browser::new().create(&again.json())?;
+    app.post("/passkeys")
+        .acting_as(&user)
+        .with_cookies_from(&again)
+        .json(json!({ "name": "MacBook", "credential": credential }))
+        .await
+        .assert_created();
+
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn a_registration_started_for_another_user_is_rejected(app: Application) -> laravel::Result<()> {
     let taylor = user("taylor@laravel.com").await?;

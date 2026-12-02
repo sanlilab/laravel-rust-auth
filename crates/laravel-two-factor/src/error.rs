@@ -23,7 +23,8 @@ pub enum TwoFactorError {
     #[status(403)]
     Required,
 
-    /// There's no login waiting for a two-factor challenge, or it has expired.
+    /// There's no login waiting for a two-factor challenge in this session. A pending login
+    /// lasts until the user passes the challenge or the session ends.
     #[error("there is no pending two-factor login")]
     #[status(401)]
     NoPendingLogin,

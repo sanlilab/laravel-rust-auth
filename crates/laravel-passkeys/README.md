@@ -132,8 +132,13 @@ Between the options request and the answer, a ceremony's state lives in the cach
 that the session holds. Each ceremony works once, even when a client sends the same session cookie
 again, and expires with the browser's five-minute timeout. When more than one server runs the app,
 use a cache store they share (`CACHE_STORE=database` or `redis`); the `discard` store keeps nothing,
-so passkeys can't work with it. A registration belongs to the user who asked for its options. Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`), and each passkey's
-signature counter is checked and updated, so a cloned authenticator is rejected.
+so passkeys can't work with it. A registration belongs to the user who asked for its options.
+
+Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`). An authenticator that keeps a
+signature counter, such as a security key, raises it with every login, and a login whose counter
+isn't above the last one seen is rejected, which catches a cloned authenticator once both copies
+are used. Synced passkeys, such as those in iCloud Keychain or Google Password Manager, keep no
+counter, so this check doesn't apply to them.
 
 Logging in asks for no username, so the registration options require a discoverable passkey
 (`residentKey: "required"`). Any WebAuthn client, such as a native app, may pass them to the

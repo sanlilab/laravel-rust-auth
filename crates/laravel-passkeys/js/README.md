@@ -32,6 +32,9 @@ with `passkeys_with_two_factor`, check `two_factor` in the response: `redirect` 
 two-factor challenge page.
 
 Requests send the CSRF token from the `XSRF-TOKEN` cookie, or from a
-`<meta name="csrf-token">` tag. Failures throw a `PasskeyError` with the server's message and status.
+`<meta name="csrf-token">` tag. When the server refuses a request, the helpers throw a `PasskeyError`
+with the server's message and status. When the browser ends the ceremony, such as when the user
+cancels the dialog or the autofill request is aborted, they throw the browser's own `DOMException`,
+usually a `NotAllowedError` or an `AbortError`.
 
 Build with `npm run build`, which writes `dist/`.

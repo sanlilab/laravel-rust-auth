@@ -4,8 +4,8 @@ use laravel::errors::Status;
 #[derive(Debug, thiserror::Error, Status)]
 #[non_exhaustive]
 pub enum PasskeyError {
-    /// The browser's answer didn't verify: a wrong signature, origin, or challenge, or an
-    /// unknown or cloned passkey.
+    /// The browser's answer didn't verify: a wrong signature, origin, or challenge, an unknown
+    /// passkey, or a signature counter that didn't rise above the last one seen.
     #[error("the passkey could not be verified")]
     #[status(422)]
     Rejected(#[source] Option<Box<dyn std::error::Error + Send + Sync>>),

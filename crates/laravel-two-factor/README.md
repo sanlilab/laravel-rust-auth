@@ -204,8 +204,8 @@ pub fn routes(route: &mut Router) {
 
 A passkey already proves possession of a device and the user's presence, so
 [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys) logs users in without this
-challenge by default. Register its routes with `passkeys_with_two_factor` to ask for the code after a
-passkey too.
+challenge by default. Turn on its `two-factor` feature and register its routes with
+`passkeys_with_two_factor` to ask for the code after a passkey too.
 
 ## Configuration
 

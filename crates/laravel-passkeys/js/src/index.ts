@@ -42,7 +42,10 @@ export interface LoginOptions extends PasskeyOptions {
   signal?: AbortSignal;
 }
 
-/** The server or the browser refused a passkey ceremony. */
+/**
+ * The server refused a passkey request, or the browser returned no passkey. When the browser ends
+ * the ceremony itself, such as when the user cancels it, the helpers throw its `DOMException`.
+ */
 export class PasskeyError extends Error {
   constructor(
     message: string,

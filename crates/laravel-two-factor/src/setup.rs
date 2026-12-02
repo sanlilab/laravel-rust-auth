@@ -3,6 +3,7 @@ use std::fmt;
 use laravel::model::update;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::InvalidInput;
+use zeroize::Zeroizing;
 
 use crate::config::TwoFactorConfig;
 use crate::credential::{Credential, owner_key};
@@ -32,7 +33,7 @@ impl AnswerField {
 /// What a user needs to finish turning on two-factor authentication, from [`enable`].
 #[must_use = "the secret and the recovery codes can't be read again, so show them to the user"]
 pub struct Setup {
-    qr_code: String,
+    qr_code: Zeroizing<String>,
     key: SetupKey,
     recovery_codes: Vec<RecoveryCode>,
 }
@@ -95,18 +96,18 @@ impl fmt::Debug for Setup {
 /// name contains `:`, and when the database can't be written.
 #[must_use = "the secret and the recovery codes can't be read again, so show them to the user"]
 pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Setup> {
-    let secret = totp::generate_secret();
-    let url = totp::setup_url(&secret, user.two_factor_account())?;
+    let key = SetupKey::new(totp::generate_secret());
+    let url = Zeroizing::new(totp::setup_url(key.as_str(), user.two_factor_account())?);
 
     let recovery_codes = laravel::db::transaction(async |_| {
-        let credential = Credential::start(user, secret.clone()).await?;
+        let credential = Credential::start(user, key.as_str()).await?;
         credential.replace_recovery_codes(recovery_code_count()).await
     })
     .await?;
 
     Ok(Setup {
-        qr_code: qr::svg(&url)?,
-        key: SetupKey::new(secret),
+        qr_code: Zeroizing::new(qr::svg(&url)?),
+        key,
         recovery_codes,
     })
 }

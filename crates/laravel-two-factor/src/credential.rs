@@ -45,7 +45,7 @@ impl Credential {
     /// [`TwoFactorError::AlreadyEnabled`] when the user has a confirmed secret, which only
     /// `disable` removes. Run it in a transaction, so a confirmation that lands meanwhile is
     /// either seen here or finds its secret gone.
-    pub(crate) async fn start<U: TwoFactorAuthenticatable>(user: &U, secret: String) -> laravel::Result<Self> {
+    pub(crate) async fn start<U: TwoFactorAuthenticatable>(user: &U, secret: &str) -> laravel::Result<Self> {
         let owner = owner_key(user)?;
         let users_secret =
             || Self::authenticatable_type.eq(U::TWO_FACTOR_TYPE) & Self::authenticatable_id.eq(owner.clone());

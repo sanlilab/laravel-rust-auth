@@ -2,6 +2,7 @@ use laravel::db;
 use laravel::model::model;
 use laravel::time::Timestamp;
 use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
 
 use crate::config::ApiTokensConfig;
 use crate::plain_text::{self, PlainTextToken, Presented};
@@ -110,7 +111,7 @@ impl PersonalAccessToken {
         abilities: Vec<String>,
         expires_at: Option<Timestamp>,
     ) -> laravel::Result<NewAccessToken> {
-        let secret = laravel::str::random(40);
+        let secret = Zeroizing::new(laravel::str::random(40));
 
         let token = Self::create()
             .tokenable_type(tokenable_type)
@@ -123,7 +124,7 @@ impl PersonalAccessToken {
 
         let config = laravel::config();
         let prefix = &config.section::<ApiTokensConfig>().prefix;
-        let plain_text = PlainTextToken::new(format!("{prefix}{}|{secret}", token.id));
+        let plain_text = PlainTextToken::new(format!("{prefix}{}|{}", token.id, secret.as_str()));
 
         Ok(NewAccessToken { token, plain_text })
     }

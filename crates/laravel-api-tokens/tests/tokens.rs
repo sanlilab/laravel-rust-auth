@@ -203,9 +203,9 @@ async fn tokens_carry_the_configured_prefix(app: Application) -> laravel::Result
 async fn a_user_lists_only_their_own_tokens(_app: Application) -> laravel::Result<()> {
     let taylor = user("taylor@laravel.com").await?;
     let abigail = user("abigail@laravel.com").await?;
-    taylor.create_token("laptop", ["*"]).await?;
-    taylor.create_token("phone", ["*"]).await?;
-    abigail.create_token("tablet", ["*"]).await?;
+    let _laptop = taylor.create_token("laptop", ["*"]).await?;
+    let _phone = taylor.create_token("phone", ["*"]).await?;
+    let _tablet = abigail.create_token("tablet", ["*"]).await?;
 
     let names: Vec<String> = taylor.tokens().await?.into_iter().map(|token| token.name).collect();
 

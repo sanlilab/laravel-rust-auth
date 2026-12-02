@@ -46,6 +46,7 @@ pub struct PersonalAccessToken {
 /// A token that was just created, with its plain text.
 #[derive(Debug)]
 #[non_exhaustive]
+#[must_use = "the plain-text token can't be read again, so hand it to the user"]
 pub struct NewAccessToken {
     /// The stored token.
     pub token: PersonalAccessToken,

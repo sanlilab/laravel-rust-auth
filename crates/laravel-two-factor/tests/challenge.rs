@@ -30,7 +30,7 @@ async fn users_without_two_factor_log_in_with_their_password(app: Application) -
 #[laravel::test(app = common::create)]
 async fn a_correct_password_leads_to_the_challenge_instead_of_logging_in(app: Application) -> laravel::Result<()> {
     app.freeze_time();
-    user_with_two_factor("taylor@laravel.com").await?;
+    let _taylor = user_with_two_factor("taylor@laravel.com").await?;
 
     log_in(&app, "taylor@laravel.com")
         .await
@@ -107,7 +107,7 @@ async fn a_session_planted_before_the_password_cannot_answer_the_challenge(app: 
 #[laravel::test(app = common::create)]
 async fn a_wrong_code_is_rejected(app: Application) -> laravel::Result<()> {
     app.freeze_time();
-    user_with_two_factor("taylor@laravel.com").await?;
+    let _taylor = user_with_two_factor("taylor@laravel.com").await?;
     let login = log_in(&app, "taylor@laravel.com").await;
 
     app.post("/two-factor-challenge")
@@ -229,7 +229,7 @@ async fn a_used_recovery_code_is_rejected(app: Application) -> laravel::Result<(
 #[laravel::test(app = common::create)]
 async fn another_users_recovery_code_is_rejected(app: Application) -> laravel::Result<()> {
     app.freeze_time();
-    user_with_two_factor("taylor@laravel.com").await?;
+    let _taylor = user_with_two_factor("taylor@laravel.com").await?;
     let (_, abigail) = user_with_two_factor("abigail@laravel.com").await?;
     let login = log_in(&app, "taylor@laravel.com").await;
 
@@ -273,7 +273,7 @@ async fn repeated_wrong_codes_are_throttled(app: Application) -> laravel::Result
 #[laravel::test(app = common::create)]
 async fn concurrent_wrong_answers_cannot_outrun_the_throttle(app: Application) -> laravel::Result<()> {
     app.freeze_time();
-    user_with_two_factor("taylor@laravel.com").await?;
+    let _taylor = user_with_two_factor("taylor@laravel.com").await?;
     let login = log_in(&app, "taylor@laravel.com").await;
 
     let answers = (0..10).map(|_| {

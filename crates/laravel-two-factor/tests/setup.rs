@@ -40,7 +40,7 @@ async fn two_factor_is_off_until_the_first_code_is_confirmed(app: Application) -
 #[laravel::test(app = common::create)]
 async fn a_wrong_confirmation_code_fails_validation(_app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
-    two_factor::enable(&user).await?;
+    let _setup = two_factor::enable(&user).await?;
 
     let error = two_factor::confirm(&user, "000000").await.unwrap_err();
 

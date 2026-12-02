@@ -30,7 +30,7 @@ impl AnswerField {
 }
 
 /// What a user needs to finish turning on two-factor authentication, from [`enable`].
-#[non_exhaustive]
+#[must_use = "the secret and the recovery codes can't be read again, so show them to the user"]
 pub struct Setup {
     qr_code: String,
     key: SetupKey,
@@ -93,6 +93,7 @@ impl fmt::Debug for Setup {
 /// Fails with [`TwoFactorError::AlreadyEnabled`] when the user has already confirmed
 /// two-factor authentication, with [`TwoFactorError::InvalidAccountName`] when the user's account
 /// name contains `:`, and when the database can't be written.
+#[must_use = "the secret and the recovery codes can't be read again, so show them to the user"]
 pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Setup> {
     let secret = totp::generate_secret();
     let url = totp::setup_url(&secret, user.two_factor_account())?;
@@ -185,6 +186,7 @@ pub async fn is_enabled<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Resul
 ///
 /// Fails with [`TwoFactorError::NotEnabled`] when the user has no two-factor secret, and when
 /// the database can't be written.
+#[must_use = "the new recovery codes can't be read again, so show them to the user"]
 pub async fn regenerate_recovery_codes<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Vec<RecoveryCode>> {
     let Some(credential) = Credential::of(user).await? else {
         return Err(TwoFactorError::NotEnabled.into());

@@ -56,7 +56,7 @@ async fn whoami(auth: Auth<User>) -> laravel::Result<String> {
     Ok(auth.user().await?.map_or_default(|user| user.email))
 }
 
-fn base() -> ApplicationBuilder {
+pub(crate) fn base() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database_url())

@@ -5,6 +5,7 @@ mod ceremony;
 mod config;
 mod credential;
 mod error;
+pub mod handlers;
 mod login;
 mod provider;
 mod registration;
@@ -15,10 +16,10 @@ mod user;
 pub use self::config::PasskeysConfig;
 pub use self::credential::RegisteredPasskey;
 pub use self::error::PasskeyError;
-pub use self::login::{LoginResponse, login, login_options, login_with_two_factor};
+pub use self::login::{LoginOptions, LoginResponse};
 pub use self::provider::PasskeysServiceProvider;
-pub use self::registration::{delete, destroy, index, passkeys, registration_options, store};
-pub use self::routes::PasskeyRoutes;
+pub use self::registration::{RegistrationOptions, delete, passkeys};
+pub use self::routes::{PasskeyRoutes, PendingPasskeyRoutes};
 pub use self::user::PasskeyUser;
 
 #[cfg(test)]
@@ -29,7 +30,9 @@ mod tests {
 
     #[test]
     fn public_types_are_send_and_sync() {
+        assert_send_sync::<LoginOptions>();
         assert_send_sync::<LoginResponse>();
+        assert_send_sync::<RegistrationOptions>();
         assert_send_sync::<PasskeyError>();
         assert_send_sync::<RegisteredPasskey>();
     }

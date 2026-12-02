@@ -1,11 +1,7 @@
 use laravel::auth::Auth;
-use laravel::http::{NoContent, Redirect, Response};
-use laravel::routing::{Route, Router};
 use laravel::session::Session;
-use laravel::validation::ValidRequest;
 use serde::{Deserialize, Serialize};
 
-use crate::config::TwoFactorConfig;
 use crate::credential::{Credential, owner_from_key, owner_key};
 use crate::error::TwoFactorError;
 use crate::setup::{AnswerField, check_code, throttled};
@@ -31,7 +27,7 @@ pub struct Challenge {
 ///
 /// Call it in your login handler instead of logging the user in, then send them to your
 /// challenge page. The user is logged in once they pass the challenge, such as through the
-/// route [`TwoFactorRoutes::two_factor_challenge`] adds.
+/// route [`TwoFactorRoutes::two_factor_challenge`](crate::TwoFactorRoutes::two_factor_challenge) adds.
 ///
 /// ```no_run
 /// # use laravel::prelude::*;
@@ -176,61 +172,4 @@ async fn find_user<U: TwoFactorAuthenticatable>(id: &str) -> laravel::Result<U> 
     U::find_for_two_factor(id)
         .await?
         .ok_or_else(|| TwoFactorError::NoPendingLogin.into())
-}
-
-/// `POST /two-factor-challenge`: passes the challenge and redirects to `TWO_FACTOR_REDIRECT`,
-/// or answers `204 No Content` to JSON requests.
-///
-/// # Errors
-///
-/// Fails as [`pass_challenge`] does.
-pub async fn store_challenge<U: TwoFactorAuthenticatable>(
-    auth: Auth<U>,
-    session: Session,
-    answer: ValidRequest<ChallengeAnswer>,
-) -> laravel::Result<Response> {
-    pass_challenge(&auth, &session, &answer).await?;
-
-    if answer.request().expects_json() {
-        return Ok(Response::new(NoContent));
-    }
-    let redirect = laravel::config().section::<TwoFactorConfig>().redirect.clone();
-
-    Ok(Response::new(Redirect::to(redirect)))
-}
-
-/// Adds the two-factor challenge route to a router.
-pub trait TwoFactorRoutes {
-    /// Registers `POST /two-factor-challenge`, which [`store_challenge`] handles. Register it
-    /// with your `web` routes, for guests:
-    ///
-    /// ```no_run
-    /// # mod app {
-    /// # use laravel::auth::{Authenticatable, RememberToken};
-    /// # use laravel::hash::PasswordHash;
-    /// # use laravel::model::model;
-    /// # #[model]
-    /// # #[derive(Authenticatable)]
-    /// # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
-    /// # impl laravel_two_factor::TwoFactorAuthenticatable for User {
-    /// #     const TWO_FACTOR_TYPE: &'static str = "user";
-    /// #     fn two_factor_account(&self) -> String { self.email.clone() }
-    /// #     async fn find_for_two_factor(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
-    /// # }
-    /// # }
-    /// # use app::User;
-    /// use laravel::prelude::*;
-    /// use laravel_two_factor::TwoFactorRoutes;
-    ///
-    /// pub fn routes(route: &mut Router) {
-    ///     route.two_factor_challenge::<User>();
-    /// }
-    /// ```
-    fn two_factor_challenge<U: TwoFactorAuthenticatable>(&mut self) -> &mut Route;
-}
-
-impl TwoFactorRoutes for Router {
-    fn two_factor_challenge<U: TwoFactorAuthenticatable>(&mut self) -> &mut Route {
-        self.post("/two-factor-challenge", store_challenge::<U>)
-    }
 }

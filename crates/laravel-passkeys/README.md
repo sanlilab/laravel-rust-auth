@@ -79,18 +79,54 @@ passkeys stop working.
 
 ## Routes
 
-| Route | Who | Does |
-| --- | --- | --- |
-| `POST /passkeys/options` | logged in | Starts registering a passkey |
-| `POST /passkeys` | logged in | Verifies and stores it: `{ "name": "MacBook", "credential": ... }` |
-| `GET /passkeys` | logged in | Lists the user's passkeys |
-| `DELETE /passkeys/{passkey}` | logged in | Deletes one of them |
-| `POST /passkeys/login/options` | anyone | Starts a login with any of the user's passkeys |
-| `POST /passkeys/login` | anyone | Verifies the passkey and logs its owner in: `{ "credential": ..., "remember": false }` |
+| Route | Who | Handler in `laravel_passkeys::handlers` | Does |
+| --- | --- | --- | --- |
+| `POST /passkeys/options` | logged in | `options` | Starts registering a passkey |
+| `POST /passkeys` | logged in | `store` | Verifies and stores it: `{ "name": "MacBook", "credential": ... }` |
+| `GET /passkeys` | logged in | `index` | Lists the user's passkeys |
+| `DELETE /passkeys/{passkey}` | logged in | `destroy` | Deletes one of them |
+| `POST /passkeys/login/options` | anyone | `login_options` | Starts a login with any of the user's passkeys |
+| `POST /passkeys/login` | anyone | `login` | Verifies the passkey and logs its owner in: `{ "credential": ..., "remember": false }` |
 
-Every handler is public (`laravel_passkeys::store`, `laravel_passkeys::login`, ...), so you may
-register them yourself under other paths or middleware. `laravel_passkeys::passkeys(&user)` and
-`laravel_passkeys::delete(&user, id)` back a settings page of your own.
+Laravel for Rust names a route by its handler, as `route:list` shows and `route!` links, so the
+route Laravel would call `passkeys.index` is `laravel_passkeys::handlers::index`, and
+`passkeys.login.options` is `handlers::login_options`. You may register the handlers yourself under
+other paths. `laravel_passkeys::passkeys(&user)` and `laravel_passkeys::delete(&user, id)` back a
+settings page of your own.
+
+`route.passkeys::<User>()` registers the routes at the end of the statement, so you can give them
+middleware first: `middleware` for every route, `management_middleware` for the four that manage
+the logged-in user's passkeys (it runs after `Authenticate`), and `login_middleware` for the two
+login routes:
+
+```rust,no_run
+# mod app {
+# use laravel::auth::{Authenticatable, RememberToken};
+# use laravel::hash::PasswordHash;
+# use laravel::model::model;
+# #[model]
+# #[derive(Authenticatable)]
+# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
+# impl laravel_passkeys::PasskeyUser for User {
+#     const PASSKEY_TYPE: &'static str = "user";
+#     fn passkey_username(&self) -> String { self.email.clone() }
+#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+# }
+# }
+# use app::User;
+# #[laravel::http::middleware]
+# async fn confirm_password(request: laravel::http::Request, next: laravel::http::Next) -> laravel::http::Response { next.run(request).await }
+use laravel::http::middleware::Throttle;
+use laravel::prelude::*;
+use laravel_passkeys::PasskeyRoutes;
+
+pub fn routes(route: &mut Router) {
+    route
+        .passkeys::<User>()
+        .management_middleware(confirm_password)
+        .login_middleware(Throttle::per_minute(10));
+}
+```
 
 Between the options request and the answer, a ceremony's state lives in the cache under a random ID
 that the session holds. Each ceremony works once, even when a client sends the same session cookie

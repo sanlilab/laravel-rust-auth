@@ -4,6 +4,7 @@
 use laravel::auth::{Auth, Authenticatable, Authenticate, RememberToken};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::{Password, PasswordHash};
+use laravel::http::middleware::Throttle;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::validation::invalid;
@@ -73,6 +74,11 @@ pub(crate) fn configure() -> ApplicationBuilder {
             routing.web(|route| {
                 route.post("/login", login);
                 route.two_factor_challenge::<User>();
+                route.prefix("/throttled").group(|route| {
+                    route
+                        .two_factor_challenge::<User>()
+                        .middleware(Throttle::per_minute(1).bucket("challenge"));
+                });
                 route.get("/dashboard", async || "dashboard").middleware(Authenticate);
                 route
                     .get("/admin", async || "admin")

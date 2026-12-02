@@ -155,9 +155,12 @@ pub fn routes(route: &mut Router) {
 }
 ```
 
-`two_factor_challenge` registers `POST /two-factor-challenge`. It takes a `code` or a
-`recovery_code`, logs the user in, and redirects to `TWO_FACTOR_REDIRECT` (or answers `204` to
-JSON requests). The page that shows the form is yours; `two_factor::has_pending_challenge(&session)`
+`two_factor_challenge` registers `POST /two-factor-challenge`, handled by
+`laravel_two_factor::handlers::login`: the route Laravel calls `two-factor.login`, since Laravel for
+Rust names a route by its handler. It takes a `code` or a `recovery_code`, logs the user in, and
+redirects to `TWO_FACTOR_REDIRECT` (or answers `204` to JSON requests). The route is registered at
+the end of the statement, so you can give it middleware first, as in
+`route.two_factor_challenge::<User>().middleware(Throttle::per_minute(10))`. The page that shows the form is yours; `two_factor::has_pending_challenge(&session)`
 tells it whether a login is waiting. To redirect somewhere else, such as the intended page, write
 your own handler around `two_factor::pass_challenge`. Throttle your login route as the framework's
 authentication guide shows; the challenge throttles answers itself.

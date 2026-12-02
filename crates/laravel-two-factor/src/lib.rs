@@ -4,21 +4,22 @@ mod challenge;
 mod config;
 mod credential;
 mod error;
+pub mod handlers;
 mod provider;
 mod qr;
 mod required;
+mod routes;
 mod secret;
 mod setup;
 mod totp;
 mod user;
 
-pub use self::challenge::{
-    Challenge, ChallengeAnswer, TwoFactorRoutes, challenge, has_pending_challenge, pass_challenge, store_challenge,
-};
+pub use self::challenge::{Challenge, ChallengeAnswer, challenge, has_pending_challenge, pass_challenge};
 pub use self::config::TwoFactorConfig;
 pub use self::error::TwoFactorError;
 pub use self::provider::TwoFactorServiceProvider;
 pub use self::required::Required;
+pub use self::routes::{PendingTwoFactorRoutes, TwoFactorRoutes};
 pub use self::secret::{RecoveryCode, SetupKey};
 pub use self::setup::{
     Setup, confirm, disable, enable, is_enabled, regenerate_recovery_codes, remaining_recovery_codes,

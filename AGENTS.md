@@ -29,18 +29,18 @@ Community authentication packages for Laravel for Rust (`laravel-rust`, pinned 0
 - Comments only for a non-obvious *why*. Public items get rustdoc with a short example.
 - Lints: `[workspace.lints]` with `rust.unsafe_code = "forbid"`, `clippy.pedantic = "warn"` (allow noisy ones deliberately), `clippy.unwrap_used = "deny"`.
 
-## Modern Rust (stable 1.100, December 2026)
+## Modern Rust (December 2026, MSRV = laravel-rust's)
 
 These rules win where a skill in `.agents/skills/` shows older idioms (some examples there predate current stable Rust).
 
-- Toolchain: edition 2024, `rust-version = "1.99"` in `[workspace.package]` (matches `laravel-rust`).
+- Minimum Rust version is always the same as `laravel-rust`'s `rust-version` (currently 1.99, edition 2024). Set it in `[workspace.package]`, inherit it in every crate, and bump it only when `laravel-rust` bumps. Do not use language or std features newer than that version, and do not pick dependency versions whose own `rust-version` is higher.
 - Native `async fn` in traits and `impl Trait` in return position; do not add `async-trait`. Use `AsyncFn*` bounds and async closures (`async || ..`) instead of `Fn() -> impl Future` / boxed futures.
 - `let` chains (`if let Some(x) = a && let Ok(y) = b(x) && cond`) instead of nested `if let`.
 - `std::sync::LazyLock` / `OnceLock` instead of `lazy_static` or `once_cell`.
 - `#[expect(lint, reason = "..")]` instead of `#[allow]` when silencing a lint, so stale silences fail.
 - Libraries use `thiserror`, never `anyhow`, in public APIs. Enable only the tokio features you use, never `full`.
 - Prefer `core::error::Error`, `Option::is_none_or`, `slice::chunk_by`, `iter::repeat_n` and other recently stabilized std APIs over hand-rolled equivalents or helper crates.
-- `cargo +stable clippy` must be clean on the current stable toolchain; do not add `#![feature]` or require nightly.
+- No `#![feature]`, no nightly. Clippy must be clean on current stable, and the workspace must build and test on the MSRV toolchain.
 
 ## Tests
 
@@ -48,7 +48,7 @@ These rules win where a skill in `.agents/skills/` shows older idioms (some exam
 
 ## Checks (all must pass)
 
-`cargo fmt --check` · `cargo clippy --workspace --all-targets --all-features -- -D warnings` · `cargo test --workspace --all-features` · `cargo doc --workspace --no-deps` without warnings.
+`cargo fmt --check` · `cargo clippy --workspace --all-targets --all-features -- -D warnings` · `cargo test --workspace --all-features` · `cargo doc --workspace --no-deps` without warnings · `cargo +1.99 test --workspace --all-features` (MSRV).
 
 ## Git
 

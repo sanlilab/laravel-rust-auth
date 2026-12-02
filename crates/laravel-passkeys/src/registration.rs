@@ -66,7 +66,7 @@ pub(crate) async fn start<U: PasskeyUser>(user: &U, session: &Session) -> larave
             &user.passkey_display_name(),
             Some(exclude),
         )
-        .map_err(|error| PasskeyError::Configuration(error.to_string()))?;
+        .map_err(|error| PasskeyError::Configuration(error.into()))?;
     // Logging in asks for no username, so a passkey the authenticator doesn't keep as a
     // discoverable credential could never log in. `webauthn-rs` discourages them by default.
     let selection = options.public_key.authenticator_selection.get_or_insert_default();

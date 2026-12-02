@@ -39,8 +39,8 @@ pub enum TwoFactorError {
     #[status(500)]
     Configuration(#[source] Box<dyn std::error::Error + Send + Sync>),
 
-    /// The authenticator secret couldn't be built.
-    #[error("the authenticator secret could not be set up: {0}")]
+    /// The authenticator secret or its QR code couldn't be built.
+    #[error("the authenticator could not be set up")]
     #[status(500)]
-    Setup(String),
+    Setup(#[source] Box<dyn std::error::Error + Send + Sync>),
 }

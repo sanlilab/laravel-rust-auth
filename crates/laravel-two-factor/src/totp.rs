@@ -16,7 +16,7 @@ pub(crate) fn generate_secret() -> String {
 pub(crate) fn authenticator(secret: &str) -> laravel::Result<Totp> {
     builder(secret)?
         .build()
-        .map_err(|error| TwoFactorError::Setup(error.to_string()).into())
+        .map_err(|error| TwoFactorError::Setup(error.into()).into())
 }
 
 /// The `otpauth://` URL that authenticator apps scan, naming the issuer and the user's account.
@@ -31,7 +31,7 @@ pub(crate) fn setup_url(secret: &str, account: String) -> laravel::Result<String
         .with_account_name(account)
         .build()
         .and_then(|authenticator| authenticator.to_url())
-        .map_err(|error| TwoFactorError::Setup(error.to_string()).into())
+        .map_err(|error| TwoFactorError::Setup(error.into()).into())
 }
 
 /// The name authenticator apps show for the application: `TWO_FACTOR_ISSUER`, or else the app's
@@ -46,7 +46,7 @@ pub(crate) fn issuer(config: &Config) -> &str {
 
 fn builder(secret: &str) -> laravel::Result<Builder> {
     let window = laravel::config().section::<TwoFactorConfig>().window;
-    let secret = Secret::try_from_base32(secret).map_err(|error| TwoFactorError::Setup(error.to_string()))?;
+    let secret = Secret::try_from_base32(secret).map_err(|error| TwoFactorError::Setup(error.into()))?;
 
     Ok(Builder::new()
         .with_algorithm(Algorithm::SHA1)

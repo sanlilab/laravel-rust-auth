@@ -36,7 +36,7 @@ impl ServiceProvider for PasskeysServiceProvider {
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         if app.config().section::<PasskeysConfig>().attempts_per_minute == 0 {
             return Err(PasskeyError::Configuration(
-                "PASSKEYS_ATTEMPTS_PER_MINUTE is 0, so no passkey could ever log in: allow at least 1".to_owned(),
+                "PASSKEYS_ATTEMPTS_PER_MINUTE is 0, so no passkey could ever log in: allow at least 1".into(),
             )
             .into());
         }

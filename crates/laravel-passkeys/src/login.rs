@@ -67,7 +67,7 @@ pub(crate) async fn start(session: &Session) -> laravel::Result<LoginOptions> {
     let (options, state) = relying_party
         .0
         .start_discoverable_authentication()
-        .map_err(|error| PasskeyError::Configuration(error.to_string()))?;
+        .map_err(|error| PasskeyError::Configuration(error.into()))?;
     ceremony::start(session, AUTHENTICATION, &state).await?;
 
     Ok(LoginOptions(options))

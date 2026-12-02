@@ -4,7 +4,7 @@ use qrcode::render::svg;
 use crate::error::TwoFactorError;
 
 pub(crate) fn svg(contents: &str) -> laravel::Result<String> {
-    let code = QrCode::new(contents.as_bytes()).map_err(|error| TwoFactorError::Setup(error.to_string()))?;
+    let code = QrCode::new(contents.as_bytes()).map_err(|error| TwoFactorError::Setup(error.into()))?;
 
     Ok(code
         .render::<svg::Color<'_>>()

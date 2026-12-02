@@ -22,9 +22,9 @@ pub enum PasskeyError {
     AlreadyRegistered,
 
     /// The relying party settings are invalid, such as an origin that isn't a URL.
-    #[error("passkeys are misconfigured: {0}")]
+    #[error("passkeys are misconfigured")]
     #[status(500)]
-    Configuration(String),
+    Configuration(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl PasskeyError {

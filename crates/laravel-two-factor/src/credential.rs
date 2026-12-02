@@ -2,6 +2,7 @@ use laravel::crypt::Encrypted;
 use laravel::model::{create, model, update};
 use laravel::time::Timestamp;
 
+use crate::error::TwoFactorError;
 use crate::secret::{self, RecoveryCode};
 use crate::user::TwoFactorAuthenticatable;
 
@@ -40,13 +41,22 @@ impl Credential {
             .await
     }
 
+    /// Replaces the user's unconfirmed secret, if any, with a new one. Fails with
+    /// [`TwoFactorError::AlreadyEnabled`] when the user has a confirmed secret, which only
+    /// `disable` removes. Run it in a transaction, so a confirmation that lands meanwhile is
+    /// either seen here or finds its secret gone.
     pub(crate) async fn start<U: TwoFactorAuthenticatable>(user: &U, secret: String) -> laravel::Result<Self> {
         let owner = owner_key(user)?;
+        let users_secret =
+            || Self::authenticatable_type.eq(U::TWO_FACTOR_TYPE) & Self::authenticatable_id.eq(owner.clone());
 
         Self::query()
-            .filter(Self::authenticatable_type.eq(U::TWO_FACTOR_TYPE) & Self::authenticatable_id.eq(owner.clone()))
+            .filter(users_secret() & Self::confirmed_at.is_null())
             .delete()
             .await?;
+        if Self::query().filter(users_secret()).first().await?.is_some() {
+            return Err(TwoFactorError::AlreadyEnabled.into());
+        }
 
         create!(Self {
             authenticatable_type: U::TWO_FACTOR_TYPE,

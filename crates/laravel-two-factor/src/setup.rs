@@ -94,13 +94,6 @@ impl fmt::Debug for Setup {
 /// two-factor authentication, with [`TwoFactorError::InvalidAccountName`] when the user's account
 /// name contains `:`, and when the database can't be written.
 pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Setup> {
-    if Credential::of(user)
-        .await?
-        .is_some_and(|credential| credential.is_confirmed())
-    {
-        return Err(TwoFactorError::AlreadyEnabled.into());
-    }
-
     let secret = totp::generate_secret();
     let url = totp::setup_url(&secret, user.two_factor_account())?;
 
@@ -133,7 +126,8 @@ pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Se
 ///
 /// A wrong or reused code fails validation on the `code` field. Too many codes in a minute are
 /// throttled with a `429`. Fails with [`TwoFactorError::NotEnabled`] when [`enable`] wasn't
-/// called first, and with [`TwoFactorError::AlreadyEnabled`] when it's already confirmed.
+/// called first or replaced the secret meanwhile, and with [`TwoFactorError::AlreadyEnabled`]
+/// when it's already confirmed.
 pub async fn confirm<U: TwoFactorAuthenticatable>(user: &U, code: &str) -> laravel::Result<()> {
     let Some(credential) = Credential::of(user).await? else {
         return Err(TwoFactorError::NotEnabled.into());
@@ -145,11 +139,16 @@ pub async fn confirm<U: TwoFactorAuthenticatable>(user: &U, code: &str) -> larav
     let key = format!("two_factor:confirm:{}:{}", U::TWO_FACTOR_TYPE, owner_key(user)?);
     throttled(&key, AnswerField::CODE, async || check_code(&credential, code).await).await?;
 
-    let mut credential = credential;
-    update!(credential {
+    let still_unconfirmed =
+        Credential::query().filter(Credential::id.eq(credential.id) & Credential::confirmed_at.is_null());
+    if update!(still_unconfirmed {
         confirmed_at: laravel::now()
     })
-    .await?;
+    .await?
+        == 0
+    {
+        return Err(TwoFactorError::NotEnabled.into());
+    }
 
     Ok(())
 }

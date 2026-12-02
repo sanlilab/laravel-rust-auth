@@ -12,7 +12,8 @@ pub enum TwoFactorError {
     #[status(409)]
     AlreadyEnabled,
 
-    /// The user hasn't started enabling two-factor authentication.
+    /// The user has no unconfirmed secret to use: they haven't started enabling two-factor
+    /// authentication, or a newer call to `enable` replaced the secret being confirmed.
     #[error("two-factor authentication is not enabled")]
     #[status(409)]
     NotEnabled,

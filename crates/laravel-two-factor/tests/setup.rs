@@ -125,6 +125,20 @@ async fn enabling_again_after_confirming_fails(app: Application) -> laravel::Res
 }
 
 #[laravel::test(app = common::create)]
+async fn enabling_again_while_confirming_never_loses_the_confirmation(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let user = user("taylor@laravel.com").await?;
+    let setup = two_factor::enable(&user).await?;
+    let code = current_code(&setup)?;
+
+    let (confirmed, _) = futures_util::future::join(two_factor::confirm(&user, &code), two_factor::enable(&user)).await;
+
+    assert_eq!(confirmed.is_ok(), two_factor::is_enabled(&user).await?);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn the_secret_is_stored_encrypted(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
 

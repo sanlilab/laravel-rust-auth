@@ -44,7 +44,7 @@ use laravel_api_tokens::HasApiTokens;
 impl HasApiTokens for User {
     const TOKENABLE_TYPE: &'static str = "user";
 
-    async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+    async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> {
         Self::find(id).await
     }
 }
@@ -72,7 +72,7 @@ Once the provider is registered, run its migrations to create the `personal_acce
 laravel migrate
 ```
 
-`find_token_owner` is where you keep users out, such as suspended accounts: return `None` and
+`find_for_api_token` is where you keep users out, such as suspended accounts: return `None` and
 their tokens stop working.
 
 ## Issuing tokens
@@ -112,7 +112,7 @@ an ability with a `403`, and requests that didn't authenticate with a token with
 # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 # impl laravel_api_tokens::HasApiTokens for User {
 #     const TOKENABLE_TYPE: &'static str = "user";
-#     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+#     async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 # }
 # }
 # use app::User;

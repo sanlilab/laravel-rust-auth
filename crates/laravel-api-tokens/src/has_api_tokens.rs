@@ -10,7 +10,7 @@ use crate::token::{NewAccessToken, PersonalAccessToken};
 
 /// A user who can own API tokens.
 ///
-/// Implement it for your user model. `find_token_owner` loads the user a token belongs to, so
+/// Implement it for your user model. `find_for_api_token` loads the user a token belongs to, so
 /// it's also the place to keep some users out, such as suspended accounts:
 ///
 /// ```no_run
@@ -32,7 +32,7 @@ use crate::token::{NewAccessToken, PersonalAccessToken};
 /// impl HasApiTokens for User {
 ///     const TOKENABLE_TYPE: &'static str = "user";
 ///
-///     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+///     async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> {
 ///         Self::find(id).await
 ///     }
 /// }
@@ -48,7 +48,7 @@ pub trait HasApiTokens: Authenticatable {
     /// # Errors
     ///
     /// Fails when the user can't be looked up.
-    fn find_token_owner(id: Self::Id) -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
+    fn find_for_api_token(id: Self::Id) -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
 
     /// Starts creating a token with a name and the abilities it may perform. Await it to store
     /// the token and get its plain text:

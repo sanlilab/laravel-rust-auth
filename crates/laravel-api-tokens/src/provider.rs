@@ -20,7 +20,7 @@ use crate::has_api_tokens::default_expiry;
 /// # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 /// # impl laravel_api_tokens::HasApiTokens for User {
 /// #     const TOKENABLE_TYPE: &'static str = "user";
-/// #     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+/// #     async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 /// # }
 /// # }
 /// # use app::User;

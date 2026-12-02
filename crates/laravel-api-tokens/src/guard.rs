@@ -28,7 +28,7 @@ use crate::token::PersonalAccessToken;
 /// # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 /// # impl laravel_api_tokens::HasApiTokens for User {
 /// #     const TOKENABLE_TYPE: &'static str = "user";
-/// #     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+/// #     async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 /// # }
 /// # }
 /// # use app::User;
@@ -83,7 +83,7 @@ impl<U: HasApiTokens> RequestGuard for ApiTokens<U> {
         let Some(owner) = key_from_text(&token.tokenable_id) else {
             return Ok(None);
         };
-        let Some(user) = U::find_token_owner(owner).await? else {
+        let Some(user) = U::find_for_api_token(owner).await? else {
             return Ok(None);
         };
 

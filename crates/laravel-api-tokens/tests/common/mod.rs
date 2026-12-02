@@ -23,7 +23,7 @@ pub(crate) struct User {
 impl HasApiTokens for User {
     const TOKENABLE_TYPE: &'static str = "user";
 
-    async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+    async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> {
         Ok(Self::find(id).await?.filter(|user| !user.suspended))
     }
 }
@@ -43,7 +43,7 @@ pub(crate) struct Admin {
 impl HasApiTokens for Admin {
     const TOKENABLE_TYPE: &'static str = "admin";
 
-    async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+    async fn find_for_api_token(id: i64) -> laravel::Result<Option<Self>> {
         Self::find(id).await
     }
 }

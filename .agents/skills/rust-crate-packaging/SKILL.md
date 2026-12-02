@@ -98,6 +98,7 @@ Update on purpose: run `cargo update`, run the gates, and commit the lockfile by
 - Optional dependencies use `dep:name` so the dependency name does not become a feature by accident.
 - Document every feature in the README. When a crate has features, add `[package.metadata.docs.rs]` with `all-features = true`.
 - Test helpers for users go behind `test-util`.
+- The gate checks each feature alone with `cargo hack` when it is installed. When a crate cannot build without one of several features, such as a database driver, put the cargo-hack flags that skip the impossible combinations in `.cargo/hack-flags`, for example `--exclude-no-default-features --exclude-features default`, and say why in the README.
 
 ## Release
 

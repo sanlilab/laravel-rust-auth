@@ -29,7 +29,12 @@ for package in $packages; do
 done
 
 if cargo hack --version >/dev/null 2>&1; then
-    step cargo hack check --workspace --each-feature --no-dev-deps
+    # A workspace whose crates cannot build without one of several features lists the
+    # combinations to skip in .cargo/hack-flags, one line of cargo-hack flags.
+    hack_flags=""
+    [ -f .cargo/hack-flags ] && hack_flags=$(cat .cargo/hack-flags)
+    # shellcheck disable=SC2086
+    step cargo hack check --workspace --each-feature --no-dev-deps $hack_flags
 fi
 if [ -f deny.toml ] && cargo deny --version >/dev/null 2>&1; then
     step cargo deny check

@@ -12,7 +12,6 @@ browser side.
 
 ```shell
 cargo add laravel-passkeys
-laravel migrate
 ```
 
 Register the provider, implement `PasskeyUser` for your user, and add the routes to your `web`
@@ -58,6 +57,12 @@ Application::configure()
             route.passkeys::<User>();
         });
     });
+```
+
+Once the provider is registered, run its migrations to create the `passkeys` table:
+
+```shell
+laravel migrate
 ```
 
 `find_for_passkey` is where you keep users out, such as suspended accounts: return `None` and their

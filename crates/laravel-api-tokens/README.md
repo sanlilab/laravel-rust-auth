@@ -10,7 +10,6 @@ of abilities, an optional expiry, and the time it was last used, and can be revo
 
 ```shell
 cargo add laravel-api-tokens
-laravel migrate
 ```
 
 Implement `HasApiTokens` for your user model and register the provider in `src/app.rs`. The
@@ -47,6 +46,12 @@ use laravel_api_tokens::ApiTokensServiceProvider;
 Application::configure().with_providers(|providers| {
     providers.add(ApiTokensServiceProvider::<User>::new());
 });
+```
+
+Once the provider is registered, run its migrations to create the `personal_access_tokens` table:
+
+```shell
+laravel migrate
 ```
 
 `find_token_owner` is where you keep users out, such as suspended accounts: return `None` and

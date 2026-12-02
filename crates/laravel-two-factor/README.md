@@ -13,7 +13,6 @@ hashes, each code is accepted once, and wrong answers are rate limited.
 
 ```shell
 cargo add laravel-two-factor
-laravel migrate
 ```
 
 Register the provider in `src/app.rs`, then implement `TwoFactorAuthenticatable` for your user:
@@ -51,6 +50,13 @@ use laravel_two_factor::TwoFactorServiceProvider;
 Application::configure().with_providers(|providers| {
     providers.add(TwoFactorServiceProvider);
 });
+```
+
+Once the provider is registered, run its migrations to create the `two_factor_credentials` and
+`two_factor_recovery_codes` tables:
+
+```shell
+laravel migrate
 ```
 
 ## Turning it on

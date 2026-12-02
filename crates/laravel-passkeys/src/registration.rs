@@ -50,7 +50,7 @@ pub(crate) async fn start<U: PasskeyUser>(user: &U, session: &Session) -> larave
     let relying_party = laravel::resolve::<RelyingParty>().await?;
     let existing = StoredPasskey::of(user).await?;
     let user_handle = match existing.first() {
-        Some(passkey) => Uuid::parse_str(&passkey.user_handle).map_err(PasskeyError::rejected)?,
+        Some(passkey) => Uuid::try_parse(&passkey.user_handle)?,
         None => Uuid::new_v4(),
     };
     let exclude = existing

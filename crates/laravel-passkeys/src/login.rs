@@ -93,9 +93,7 @@ pub(crate) async fn verify<U: PasskeyUser>(session: &Session, request: &Request)
         .map_err(PasskeyError::rejected)?;
     let stored = StoredPasskey::find_credential(credential_id)
         .await?
-        .filter(|stored| {
-            stored.authenticatable_type == U::PASSKEY_TYPE && stored.user_handle == user_handle.to_string()
-        })
+        .filter(|stored| stored.belongs_to::<U>(user_handle))
         .ok_or(PasskeyError::Rejected(None))?;
 
     let result = relying_party

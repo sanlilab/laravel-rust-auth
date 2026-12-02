@@ -47,6 +47,23 @@ async fn registration_asks_for_a_passkey_that_can_log_in_without_a_username(app:
 }
 
 #[laravel::test(app = common::create)]
+async fn a_corrupt_stored_user_handle_is_a_server_error(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    Browser::new().register(&app, &user, "MacBook").await?.assert_created();
+    laravel::db::table("passkeys")
+        .update(laravel::db::values! { user_handle: "not-a-uuid" })
+        .await?;
+
+    app.post("/passkeys/options")
+        .acting_as(&user)
+        .header("accept", "application/json")
+        .await
+        .assert_server_error();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn guests_cannot_register_passkeys(app: Application) {
     app.post("/passkeys/options")
         .header("accept", "application/json")

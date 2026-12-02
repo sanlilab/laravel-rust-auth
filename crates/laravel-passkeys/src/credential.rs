@@ -63,6 +63,12 @@ impl StoredPasskey {
             .await
     }
 
+    /// Whether the passkey was registered for a user of type `U` under the user handle that the
+    /// browser's answer names.
+    pub(crate) fn belongs_to<U: PasskeyUser>(&self, user_handle: Uuid) -> bool {
+        self.authenticatable_type == U::PASSKEY_TYPE && Uuid::try_parse(&self.user_handle) == Ok(user_handle)
+    }
+
     pub(crate) async fn find_credential(credential_id: &[u8]) -> laravel::Result<Option<Self>> {
         Self::first_where(Self::credential_id.eq(fingerprint(credential_id))).await
     }

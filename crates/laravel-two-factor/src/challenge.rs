@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::TwoFactorConfig;
 use crate::credential::{Credential, owner_from_key, owner_key};
 use crate::error::TwoFactorError;
-use crate::setup::{check_code, throttled};
+use crate::setup::{AnswerField, check_code, throttled};
 use crate::user::TwoFactorAuthenticatable;
 
 const PENDING: &str = "two_factor.login";
@@ -133,8 +133,8 @@ impl std::fmt::Debug for ChallengeAnswer {
 /// # Errors
 ///
 /// Fails with [`TwoFactorError::NoPendingLogin`] when there's no pending login. A wrong or
-/// reused code fails validation on the `code` or `recovery_code` field, and too many wrong
-/// answers are throttled with a `429`.
+/// reused code fails validation on the `code` or `recovery_code` field, and too many answers in
+/// a minute are throttled with a `429`.
 pub async fn pass_challenge<U: TwoFactorAuthenticatable>(
     auth: &Auth<U>,
     session: &Session,
@@ -150,14 +150,17 @@ pub async fn pass_challenge<U: TwoFactorAuthenticatable>(
     let key = format!("two_factor:challenge:{}:{}", U::TWO_FACTOR_TYPE, pending.id);
     match (&answer.recovery_code, &answer.code) {
         (Some(recovery_code), _) => {
-            throttled(&key, "recovery_code", async || {
+            throttled(&key, AnswerField::RECOVERY_CODE, async || {
                 credential.use_recovery_code(recovery_code).await
             })
             .await?;
         }
         (None, code) => {
             let code = code.as_deref().unwrap_or_default();
-            throttled(&key, "code", async || check_code(&user, &credential, code).await).await?;
+            throttled(&key, AnswerField::CODE, async || {
+                check_code(&user, &credential, code).await
+            })
+            .await?;
         }
     }
 

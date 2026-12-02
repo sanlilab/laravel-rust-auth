@@ -199,6 +199,27 @@ async fn repeated_wrong_codes_are_throttled(app: Application) -> laravel::Result
 }
 
 #[laravel::test(app = common::create)]
+async fn concurrent_wrong_answers_cannot_outrun_the_throttle(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    user_with_two_factor("taylor@laravel.com").await?;
+    let login = log_in(&app, "taylor@laravel.com").await;
+
+    let answers = (0..10).map(|_| {
+        app.post("/two-factor-challenge")
+            .with_cookies_from(&login)
+            .header("accept", "application/json")
+            .form([("recovery_code", "wrong-guess")])
+            .into_future()
+    });
+    let responses = futures_util::future::join_all(answers).await;
+
+    let throttled = responses.iter().filter(|response| response.status() == 429).count();
+    assert_eq!(throttled, 5);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn the_challenge_needs_a_pending_login(app: Application) {
     app.post("/two-factor-challenge")
         .header("accept", "application/json")

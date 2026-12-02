@@ -2,6 +2,7 @@
 
 mod common;
 
+use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
 use laravel_two_factor::{self as two_factor, TwoFactorError};
@@ -45,6 +46,29 @@ async fn a_wrong_confirmation_code_fails_validation(_app: Application) -> larave
 
     assert!(error.downcast_ref::<InvalidInput>().is_some());
     assert!(!two_factor::is_enabled(&user).await?);
+
+    Ok(())
+}
+
+/// The database cache store, whose reads and writes await the database, so concurrent
+/// confirmations interleave between counting an attempt and checking the code.
+fn database_cache() -> Application {
+    common::configure().with_env("CACHE_STORE", "database").create()
+}
+
+#[laravel::test(app = database_cache)]
+async fn concurrent_wrong_confirmation_codes_cannot_outrun_the_throttle(_app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let _setup = two_factor::enable(&user).await?;
+
+    let attempts = (0..10).map(|_| two_factor::confirm(&user, "000000"));
+    let outcomes = futures_util::future::join_all(attempts).await;
+
+    let throttled = outcomes
+        .iter()
+        .filter(|outcome| outcome.as_ref().is_err_and(laravel::Error::is::<TooManyAttempts>))
+        .count();
+    assert_eq!(throttled, 5);
 
     Ok(())
 }

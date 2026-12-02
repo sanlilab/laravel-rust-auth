@@ -27,7 +27,8 @@ pub struct TwoFactorConfig {
     #[env("TWO_FACTOR_WINDOW", default = 1)]
     pub window: u16,
 
-    /// Wrong codes a pending login may submit per minute before it's throttled.
+    /// Answers a pending login, or a user confirming their app, may submit per minute before
+    /// they're throttled. A correct answer starts the count over.
     #[env("TWO_FACTOR_ATTEMPTS_PER_MINUTE", default = 5)]
     pub attempts_per_minute: u32,
 

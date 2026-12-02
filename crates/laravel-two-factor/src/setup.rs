@@ -11,8 +11,23 @@ use crate::secret::{RecoveryCode, SetupKey};
 use crate::user::TwoFactorAuthenticatable;
 use crate::{qr, totp};
 
-pub(crate) const INVALID_CODE: &str = "The provided two-factor authentication code was invalid.";
-pub(crate) const INVALID_RECOVERY_CODE: &str = "The provided two-factor recovery code was invalid.";
+/// The form field an answer arrives in, with the message a wrong answer shows next to it.
+#[derive(Clone, Copy)]
+pub(crate) struct AnswerField {
+    name: &'static str,
+    invalid: &'static str,
+}
+
+impl AnswerField {
+    pub(crate) const CODE: Self = Self {
+        name: "code",
+        invalid: "The provided two-factor authentication code was invalid.",
+    };
+    pub(crate) const RECOVERY_CODE: Self = Self {
+        name: "recovery_code",
+        invalid: "The provided two-factor recovery code was invalid.",
+    };
+}
 
 /// What a user needs to finish turning on two-factor authentication, from [`enable`].
 #[non_exhaustive]
@@ -118,7 +133,7 @@ pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Se
 ///
 /// # Errors
 ///
-/// A wrong or reused code fails validation on the `code` field. Too many wrong codes are
+/// A wrong or reused code fails validation on the `code` field. Too many codes in a minute are
 /// throttled with a `429`. Fails with [`TwoFactorError::NotEnabled`] when [`enable`] wasn't
 /// called first, and with [`TwoFactorError::AlreadyEnabled`] when it's already confirmed.
 pub async fn confirm<U: TwoFactorAuthenticatable>(user: &U, code: &str) -> laravel::Result<()> {
@@ -130,7 +145,10 @@ pub async fn confirm<U: TwoFactorAuthenticatable>(user: &U, code: &str) -> larav
     }
 
     let key = format!("two_factor:confirm:{}:{}", U::TWO_FACTOR_TYPE, owner_key(user)?);
-    throttled(&key, "code", async || check_code(user, &credential, code).await).await?;
+    throttled(&key, AnswerField::CODE, async || {
+        check_code(user, &credential, code).await
+    })
+    .await?;
 
     let mut credential = credential;
     update!(credential {
@@ -208,31 +226,22 @@ pub(crate) async fn check_code<U: TwoFactorAuthenticatable>(
     })
 }
 
-/// Runs a code check under the rate limit. A failed check counts against the limit and fails
-/// validation on `field`.
+/// Runs a check under the rate limit. Each check takes an attempt before it runs, so concurrent
+/// answers can't all pass the limit before any is counted. A passed check clears the attempts,
+/// and a failed one fails validation on `field`.
 pub(crate) async fn throttled(
     key: &str,
-    field: &str,
+    field: AnswerField,
     check: impl AsyncFnOnce() -> laravel::Result<bool>,
 ) -> laravel::Result<()> {
     let per_minute = laravel::config().section::<TwoFactorConfig>().attempts_per_minute;
-    let limit = Limit::per_minute(per_minute);
-
-    rate_limit::check(key, limit).await??;
+    rate_limit::attempt(key, Limit::per_minute(per_minute)).await??;
 
     if !check().await? {
-        rate_limit::hit(key, limit).await?;
-        let message = if field == "code" {
-            INVALID_CODE
-        } else {
-            INVALID_RECOVERY_CODE
-        };
-        return Err(InvalidInput::new().with(field, message).into());
+        return Err(InvalidInput::new().with(field.name, field.invalid).into());
     }
 
-    rate_limit::clear(key).await?;
-
-    Ok(())
+    rate_limit::clear(key).await
 }
 
 fn recovery_code_count() -> usize {

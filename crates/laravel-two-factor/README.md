@@ -157,7 +157,7 @@ pub fn routes(route: &mut Router) {
 JSON requests). The page that shows the form is yours; `two_factor::has_pending_challenge(&session)`
 tells it whether a login is waiting. To redirect somewhere else, such as the intended page, write
 your own handler around `two_factor::pass_challenge`. Throttle your login route as the framework's
-authentication guide shows; the challenge throttles wrong codes itself.
+authentication guide shows; the challenge throttles answers itself.
 
 ## Requiring two-factor authentication
 
@@ -205,7 +205,7 @@ passkey too.
 | `TWO_FACTOR_ISSUER` | `APP_NAME` | The name authenticator apps show next to the account |
 | `TWO_FACTOR_RECOVERY_CODES` | `8` | How many recovery codes a user gets |
 | `TWO_FACTOR_WINDOW` | `1` | How many 30-second steps a code may be early or late |
-| `TWO_FACTOR_ATTEMPTS_PER_MINUTE` | `5` | Wrong answers a pending login may submit per minute |
+| `TWO_FACTOR_ATTEMPTS_PER_MINUTE` | `5` | Answers a pending login may submit per minute; a correct one starts the count over |
 | `TWO_FACTOR_REDIRECT` | `/` | Where the challenge route sends users who pass it |
 
 ## Cargo features

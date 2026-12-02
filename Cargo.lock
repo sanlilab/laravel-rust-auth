@@ -2721,6 +2721,7 @@ dependencies = [
 name = "laravel-two-factor"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "hex",
  "laravel-rust",
  "qrcode",

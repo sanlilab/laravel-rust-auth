@@ -2,14 +2,16 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use laravel::config::{Config, Env};
-use laravel::container::Registrar;
+use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 
 use crate::guard::ApiTokens;
-use crate::has_api_tokens::HasApiTokens;
+use crate::has_api_tokens::{HasApiTokens, default_expiry};
 
 /// Registers API tokens for users of type `U`: the configuration, the `personal_access_tokens`
 /// migration, and the [`ApiTokens`] guard.
+///
+/// Booting fails when `API_TOKENS_EXPIRATION` is too large to give a token an expiry date.
 ///
 /// ```no_run
 /// # mod app {
@@ -62,5 +64,9 @@ impl<U: HasApiTokens> ServiceProvider for ApiTokensServiceProvider<U> {
     fn register(&self, app: &mut Registrar) {
         app.instance(ApiTokens::<U>::new());
         app.migrations().add(laravel::db::migrations!("database/migrations"));
+    }
+
+    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
+        std::future::ready(default_expiry(app.config()).map(drop))
     }
 }

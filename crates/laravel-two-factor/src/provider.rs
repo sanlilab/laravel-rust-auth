@@ -2,6 +2,7 @@ use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 
+use crate::config::TwoFactorConfig;
 use crate::error::TwoFactorError;
 use crate::totp;
 
@@ -36,6 +37,11 @@ impl ServiceProvider for TwoFactorServiceProvider {
 }
 
 fn check_settings(config: &Config) -> laravel::Result<()> {
+    if config.section::<TwoFactorConfig>().attempts_per_minute == 0 {
+        return Err(misconfigured(
+            "TWO_FACTOR_ATTEMPTS_PER_MINUTE is 0, so no code could ever be checked: allow at least 1".to_owned(),
+        ));
+    }
     let issuer = totp::issuer(config);
     if issuer.contains(':') {
         return Err(misconfigured(format!(

@@ -1,8 +1,10 @@
 use std::pin::Pin;
 
 use laravel::auth::Authenticatable;
-use laravel::time::{Span, Timestamp, ToSpan};
+use laravel::config::Config;
+use laravel::time::{Span, Timestamp};
 
+use crate::config::ApiTokensConfig;
 use crate::owner::key_to_text;
 use crate::token::{NewAccessToken, PersonalAccessToken};
 
@@ -157,7 +159,7 @@ impl PendingToken {
             Some(Expiry::At(expires_at)) => Some(expires_at),
             Some(Expiry::In(span)) => Some(laravel::now().checked_add(span)?.timestamp()),
             Some(Expiry::Never) => None,
-            None => default_expiry()?,
+            None => default_expiry(&laravel::config())?,
         };
 
         PersonalAccessToken::issue(
@@ -171,14 +173,25 @@ impl PendingToken {
     }
 }
 
-fn default_expiry() -> laravel::Result<Option<Timestamp>> {
-    let minutes = laravel::config().section::<crate::ApiTokensConfig>().expiration_minutes;
+/// When a token created now expires unless it sets its own expiry: `API_TOKENS_EXPIRATION`
+/// minutes from now, or never when that's `0`.
+pub(crate) fn default_expiry(config: &Config) -> laravel::Result<Option<Timestamp>> {
+    let minutes = config.section::<ApiTokensConfig>().expiration_minutes;
     if minutes == 0 {
         return Ok(None);
     }
-    let minutes = i64::try_from(minutes)?;
 
-    Ok(Some(laravel::now().checked_add(minutes.minutes())?.timestamp()))
+    minutes_from_now(minutes).map(Some).map_err(|error| {
+        error.context(format!(
+            "API_TOKENS_EXPIRATION is {minutes} minutes, which no expiry date can be"
+        ))
+    })
+}
+
+fn minutes_from_now(minutes: u64) -> laravel::Result<Timestamp> {
+    let span = Span::new().try_minutes(i64::try_from(minutes)?)?;
+
+    Ok(laravel::now().checked_add(span)?.timestamp())
 }
 
 impl IntoFuture for PendingToken {

@@ -30,3 +30,12 @@ async fn an_app_name_with_a_colon_needs_an_issuer_without_one() {
 
     assert!(error.contains("TWO_FACTOR_ISSUER"), "{error}");
 }
+
+#[laravel::test]
+async fn a_limit_of_zero_attempts_stops_the_application_from_booting() {
+    let error = boot_error("TWO_FACTOR_ATTEMPTS_PER_MINUTE", "0")
+        .await
+        .expect("booting should fail");
+
+    assert!(error.contains("TWO_FACTOR_ATTEMPTS_PER_MINUTE"), "{error}");
+}

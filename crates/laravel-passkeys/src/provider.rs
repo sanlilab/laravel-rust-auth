@@ -2,10 +2,15 @@ use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 
+use crate::config::PasskeysConfig;
+use crate::error::PasskeyError;
 use crate::relying_party::RelyingParty;
 
 /// Registers passkeys: the `PASSKEYS_*` configuration, the `passkeys` table's migration, and
-/// the WebAuthn relying party. Booting fails when the relying party settings are invalid.
+/// the WebAuthn relying party.
+///
+/// Booting fails when the settings can't work, such as an origin that isn't a URL or a limit of
+/// zero login attempts.
 ///
 /// ```no_run
 /// use laravel::Application;
@@ -29,6 +34,12 @@ impl ServiceProvider for PasskeysServiceProvider {
     }
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        if app.config().section::<PasskeysConfig>().attempts_per_minute == 0 {
+            return Err(PasskeyError::Configuration(
+                "PASSKEYS_ATTEMPTS_PER_MINUTE is 0, so no passkey could ever log in: allow at least 1".to_owned(),
+            )
+            .into());
+        }
         app.resolve::<RelyingParty>().await?;
 
         Ok(())

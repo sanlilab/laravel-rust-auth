@@ -81,6 +81,30 @@ async fn codes_still_work_after_the_account_name_gains_a_colon(app: Application)
 }
 
 #[laravel::test(app = common::create)]
+async fn a_session_planted_before_the_password_cannot_answer_the_challenge(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let (_, setup) = user_with_two_factor("taylor@laravel.com").await?;
+    app.travel(30.seconds());
+    let planted = log_in(&app, "nobody@laravel.com").await;
+
+    app.post("/login")
+        .with_cookies_from(&planted)
+        .form([("email", "taylor@laravel.com"), ("password", "password")])
+        .await
+        .assert_redirect_to("/two-factor-challenge");
+
+    app.post("/two-factor-challenge")
+        .with_cookies_from(&planted)
+        .header("accept", "application/json")
+        .form([("code", current_code(&setup)?.as_str())])
+        .await
+        .assert_unauthorized()
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_wrong_code_is_rejected(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     user_with_two_factor("taylor@laravel.com").await?;

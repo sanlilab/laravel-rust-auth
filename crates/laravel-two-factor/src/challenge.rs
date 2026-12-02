@@ -68,16 +68,19 @@ impl Challenge {
         self
     }
 
-    /// Stores the pending login in the session.
+    /// Stores the pending login in the session, under a new session ID so that a session ID
+    /// planted before the password was checked can't answer the challenge.
     ///
     /// # Errors
     ///
-    /// Fails when the user's key can't be stored.
+    /// Fails when the user's key can't be stored or the session ID can't be regenerated.
     pub fn start(self, session: &Session) -> laravel::Result<()> {
+        let id = self.id?;
+        session.regenerate()?;
         session.put(
             PENDING,
             PendingLogin {
-                id: self.id?,
+                id,
                 remember: self.remember,
             },
         );

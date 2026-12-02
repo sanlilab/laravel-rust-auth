@@ -126,7 +126,7 @@ async fn verify<U: PasskeyUser>(session: &Session, request: &Request) -> laravel
 
     let owner = owner_from_key(&stored.authenticatable_id).ok_or(PasskeyError::Rejected(None))?;
     let user = U::find_for_passkey(owner).await?.ok_or(PasskeyError::Rejected(None))?;
-    stored.record_use(&result).await?;
+    stored.record_use(result.counter()).await?;
 
     Ok((user, body.remember))
 }

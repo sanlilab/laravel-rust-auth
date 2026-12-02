@@ -3,8 +3,9 @@ use laravel::model::{create, model, update};
 use laravel::time::Timestamp;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use webauthn_rs::prelude::{AuthenticationResult, Passkey, Uuid};
+use webauthn_rs::prelude::{Passkey, Uuid};
 
+use crate::error::PasskeyError;
 use crate::user::PasskeyUser;
 
 /// A registered passkey, as the `passkeys` table stores it.
@@ -18,6 +19,9 @@ pub(crate) struct StoredPasskey {
     pub(crate) name: String,
     #[serde(skip)]
     pub(crate) credential: db::Json<Passkey>,
+    /// The highest signature counter a login has shown, or 0 for authenticators without one.
+    #[default]
+    pub(crate) sign_count: i64,
     pub(crate) last_used_at: Option<Timestamp>,
     pub(crate) created_at: Timestamp,
     pub(crate) updated_at: Timestamp,
@@ -80,15 +84,32 @@ impl StoredPasskey {
         .await
     }
 
-    pub(crate) async fn record_use(mut self, result: &AuthenticationResult) -> laravel::Result<()> {
-        let mut passkey = self.credential.0.clone();
-        passkey.update_credential(result);
+    /// Records a login with the passkey, whose signature counter must rise above the highest one
+    /// seen. An authenticator that keeps a counter raises it on every signature, so a lower or
+    /// equal one comes from a copy of the authenticator, or from a login that lost a race with a
+    /// later one. A counter of 0 means the authenticator keeps none, as synced passkeys do.
+    pub(crate) async fn record_use(&self, counter: u32) -> laravel::Result<()> {
+        let counter = i64::from(counter);
+        let below = if counter == 0 {
+            Self::sign_count.eq(0)
+        } else {
+            Self::sign_count.lt(counter)
+        };
+        let this = Self::query().filter(Self::id.eq(self.id) & below);
 
-        update!(self {
-            credential: db::Json(passkey),
+        let recorded = update!(this {
+            sign_count: counter,
             last_used_at: laravel::now(),
         })
-        .await
+        .await?;
+        if recorded == 0 {
+            return Err(PasskeyError::Rejected(Some(
+                "the signature counter didn't rise above the highest one seen".into(),
+            ))
+            .into());
+        }
+
+        Ok(())
     }
 }
 

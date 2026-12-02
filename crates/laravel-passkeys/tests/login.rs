@@ -112,6 +112,31 @@ async fn login_challenge_works_once(app: &Application) -> laravel::Result<()> {
 }
 
 #[laravel::test(app = common::create)]
+async fn a_signature_counter_lower_than_one_already_seen_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    let (earlier_options, earlier) = browser.sign_in(&app).await?;
+    let (later_options, later) = browser.sign_in(&app).await?;
+
+    app.post("/passkeys/login")
+        .with_cookies_from(&later_options)
+        .json(json!({ "credential": later }))
+        .await
+        .assert_ok();
+
+    app.post("/passkeys/login")
+        .with_cookies_from(&earlier_options)
+        .json(json!({ "credential": earlier }))
+        .await
+        .assert_unprocessable()
+        .assert_error_where(|error: &PasskeyError| matches!(error, PasskeyError::Rejected(_)))
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_passkey_of_a_user_who_may_not_log_in_is_rejected(app: Application) -> laravel::Result<()> {
     let mut user = user("taylor@laravel.com").await?;
     let mut browser = Browser::new();

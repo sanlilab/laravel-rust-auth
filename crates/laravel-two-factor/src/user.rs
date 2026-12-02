@@ -19,6 +19,8 @@ use laravel::auth::Authenticatable;
 /// use laravel_two_factor::TwoFactorAuthenticatable;
 ///
 /// impl TwoFactorAuthenticatable for User {
+///     const TWO_FACTOR_TYPE: &'static str = "user";
+///
 ///     fn two_factor_account(&self) -> String {
 ///         self.email.clone()
 ///     }
@@ -30,8 +32,9 @@ use laravel::auth::Authenticatable;
 /// ```
 pub trait TwoFactorAuthenticatable: Authenticatable {
     /// The name stored with each credential to tell apart the user types that use two-factor
-    /// authentication. Give each type that implements this trait its own name.
-    const TWO_FACTOR_TYPE: &'static str = "user";
+    /// authentication, such as `"user"`. Give each type its own, or users of two types with the
+    /// same key share one secret.
+    const TWO_FACTOR_TYPE: &'static str;
 
     /// The account name authenticator apps show, such as the user's email address. It can't
     /// contain `:`, which the `otpauth://` URL uses to separate it from the issuer.

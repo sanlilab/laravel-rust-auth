@@ -21,8 +21,30 @@ pub(crate) struct User {
 }
 
 impl HasApiTokens for User {
+    const TOKENABLE_TYPE: &'static str = "user";
+
     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
         Ok(Self::find(id).await?.filter(|user| !user.suspended))
+    }
+}
+
+/// A second user type, whose tokens share the `personal_access_tokens` table with `User`'s.
+#[model]
+#[derive(Authenticatable)]
+pub(crate) struct Admin {
+    pub id: i64,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+}
+
+impl HasApiTokens for Admin {
+    const TOKENABLE_TYPE: &'static str = "admin";
+
+    async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+        Self::find(id).await
     }
 }
 
@@ -41,12 +63,18 @@ pub(crate) fn configure() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(ApiTokensServiceProvider::<User>::new());
         })
+        .with_services(|app| {
+            app.instance(ApiTokens::<Admin>::new());
+        })
         .with_migrations(laravel::db::migrations!("tests/migrations"))
         .with_auth(|auth, _| {
             auth.session::<laravel::model::Users<User>>();
         })
         .with_routing(|routing, _| {
             routing.api(|route| {
+                route
+                    .get("/admin/me", admin_me)
+                    .middleware(Authenticate::via::<ApiTokens<Admin>>());
                 route.middleware(Authenticate::via::<ApiTokens<User>>()).group(|route| {
                     route.get("/me", me);
                     route
@@ -76,6 +104,10 @@ fn database_url() -> String {
 
 pub(crate) fn create() -> Application {
     configure().create()
+}
+
+async fn admin_me(Authenticated(admin): Authenticated<Admin>) -> String {
+    admin.email
 }
 
 async fn me(Authenticated(user): Authenticated<User>) -> Json<serde_json::Value> {

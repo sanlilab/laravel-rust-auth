@@ -2,10 +2,11 @@
 
 mod common;
 
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_api_tokens::{HasApiTokens, PersonalAccessToken};
 
-use common::user;
+use common::{Admin, user};
 
 #[laravel::test(app = common::create)]
 async fn a_token_authenticates_its_owner(app: Application) -> laravel::Result<()> {
@@ -209,6 +210,35 @@ async fn a_user_lists_only_their_own_tokens(_app: Application) -> laravel::Resul
     let names: Vec<String> = taylor.tokens().await?.into_iter().map(|token| token.name).collect();
 
     assert_eq!(names, ["phone", "laptop"]);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_token_authenticates_only_its_own_user_type(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let admin = create!(Admin {
+        email: "abigail@laravel.com",
+        password: "password"
+    })
+    .await?;
+    assert_eq!(user.id, admin.id);
+    let user_token = user.create_token("laptop", ["*"]).await?;
+    let admin_token = admin.create_token("laptop", ["*"]).await?;
+
+    app.get("/api/admin/me")
+        .token(user_token.plain_text.as_str())
+        .await
+        .assert_unauthorized();
+    app.get("/api/me")
+        .token(admin_token.plain_text.as_str())
+        .await
+        .assert_unauthorized();
+    app.get("/api/admin/me")
+        .token(admin_token.plain_text.as_str())
+        .await
+        .assert_ok()
+        .assert_see("abigail@laravel.com");
 
     Ok(())
 }

@@ -41,6 +41,8 @@ provider adds the `personal_access_tokens` migration, the `API_TOKENS_*` configu
 use laravel_api_tokens::HasApiTokens;
 
 impl HasApiTokens for User {
+    const TOKENABLE_TYPE: &'static str = "user";
+
     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
         Self::find(id).await
     }
@@ -100,6 +102,7 @@ an ability with a `403`, and requests that didn't authenticate with a token with
 # #[derive(Authenticatable)]
 # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 # impl laravel_api_tokens::HasApiTokens for User {
+#     const TOKENABLE_TYPE: &'static str = "user";
 #     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 # }
 # }

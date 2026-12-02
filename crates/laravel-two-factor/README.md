@@ -42,6 +42,8 @@ Register the provider in `src/app.rs`, then implement `TwoFactorAuthenticatable`
 use laravel_two_factor::TwoFactorAuthenticatable;
 
 impl TwoFactorAuthenticatable for User {
+    const TWO_FACTOR_TYPE: &'static str = "user";
+
     fn two_factor_account(&self) -> String {
         self.email.clone()
     }
@@ -108,6 +110,7 @@ authentication, start a challenge and send them to your challenge page:
 # #[derive(Authenticatable)]
 # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 # impl laravel_two_factor::TwoFactorAuthenticatable for User {
+#     const TWO_FACTOR_TYPE: &'static str = "user";
 #     fn two_factor_account(&self) -> String { self.email.clone() }
 #     async fn find_for_two_factor(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 # }
@@ -173,6 +176,7 @@ a redirect to your setup page:
 # #[derive(Authenticatable)]
 # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 # impl laravel_two_factor::TwoFactorAuthenticatable for User {
+#     const TWO_FACTOR_TYPE: &'static str = "user";
 #     fn two_factor_account(&self) -> String { self.email.clone() }
 #     async fn find_for_two_factor(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 # }

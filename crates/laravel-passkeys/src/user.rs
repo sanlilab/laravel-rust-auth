@@ -19,6 +19,8 @@ use laravel::auth::Authenticatable;
 /// use laravel_passkeys::PasskeyUser;
 ///
 /// impl PasskeyUser for User {
+///     const PASSKEY_TYPE: &'static str = "user";
+///
 ///     fn passkey_username(&self) -> String {
 ///         self.email.clone()
 ///     }
@@ -29,9 +31,10 @@ use laravel::auth::Authenticatable;
 /// }
 /// ```
 pub trait PasskeyUser: Authenticatable {
-    /// The name stored with each passkey to tell apart the user types that own passkeys. Give
-    /// each type that implements this trait its own name.
-    const PASSKEY_TYPE: &'static str = "user";
+    /// The name stored with each passkey to tell apart the user types that own passkeys, such as
+    /// `"user"`. Give each type its own: a passkey logs in only users of the type it was
+    /// registered for.
+    const PASSKEY_TYPE: &'static str;
 
     /// The account name the browser and password manager show, such as an email address.
     fn passkey_username(&self) -> String;

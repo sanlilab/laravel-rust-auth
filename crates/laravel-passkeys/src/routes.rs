@@ -27,6 +27,7 @@ use crate::user::PasskeyUser;
 /// # #[derive(Authenticatable)]
 /// # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
 /// # impl laravel_passkeys::PasskeyUser for User {
+/// #     const PASSKEY_TYPE: &'static str = "user";
 /// #     fn passkey_username(&self) -> String { self.email.clone() }
 /// #     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 /// # }

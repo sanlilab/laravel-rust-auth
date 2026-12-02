@@ -25,6 +25,8 @@ pub(crate) struct User {
 }
 
 impl TwoFactorAuthenticatable for User {
+    const TWO_FACTOR_TYPE: &'static str = "user";
+
     fn two_factor_account(&self) -> String {
         self.email.clone()
     }

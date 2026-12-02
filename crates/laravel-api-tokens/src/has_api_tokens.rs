@@ -28,15 +28,18 @@ use crate::token::{NewAccessToken, PersonalAccessToken};
 /// use laravel_api_tokens::HasApiTokens;
 ///
 /// impl HasApiTokens for User {
+///     const TOKENABLE_TYPE: &'static str = "user";
+///
 ///     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
 ///         Self::find(id).await
 ///     }
 /// }
 /// ```
 pub trait HasApiTokens: Authenticatable {
-    /// The name stored with each token to tell apart the user types that own tokens. Give
-    /// each type that implements this trait its own name.
-    const TOKENABLE_TYPE: &'static str = "user";
+    /// The name stored with each token to tell apart the user types that own tokens, such as
+    /// `"user"`. Give each type its own: an [`ApiTokens`](crate::ApiTokens) guard accepts only
+    /// tokens stored with its type's name.
+    const TOKENABLE_TYPE: &'static str;
 
     /// The user with the key, or `None` when the user doesn't exist or may not use tokens.
     ///

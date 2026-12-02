@@ -29,6 +29,8 @@ pub(crate) struct User {
 }
 
 impl PasskeyUser for User {
+    const PASSKEY_TYPE: &'static str = "user";
+
     fn passkey_username(&self) -> String {
         self.email.clone()
     }
@@ -39,6 +41,8 @@ impl PasskeyUser for User {
 }
 
 impl TwoFactorAuthenticatable for User {
+    const TWO_FACTOR_TYPE: &'static str = "user";
+
     fn two_factor_account(&self) -> String {
         self.email.clone()
     }

@@ -1,0 +1,43 @@
+[package]
+name = "laravel-passkeys"
+description = "Passwordless login with passkeys (WebAuthn) for Laravel for Rust."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["laravel", "passkeys", "webauthn", "authentication"]
+categories.workspace = true
+readme = "README.md"
+include = ["src/**", "database/**", "build.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[features]
+default = []
+## Builds the crate on its own with SQLite. An application doesn't need it.
+database-sqlite = ["laravel-rust/database-sqlite", "laravel-two-factor/database-sqlite"]
+## Builds the crate on its own with PostgreSQL. An application doesn't need it.
+database-postgres = ["laravel-rust/database-postgres", "laravel-two-factor/database-postgres"]
+## Builds the crate on its own with MySQL and MariaDB. An application doesn't need it.
+database-mysql = ["laravel-rust/database-mysql", "laravel-two-factor/database-mysql"]
+
+[dependencies]
+laravel-rust = { workspace = true, features = ["database"] }
+laravel-two-factor.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+webauthn-rs.workspace = true
+
+[dev-dependencies]
+laravel-rust = { workspace = true, features = ["database-sqlite"] }
+serde_json.workspace = true
+totp-rs.workspace = true
+webauthn-authenticator-rs.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

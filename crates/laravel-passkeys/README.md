@@ -1,0 +1,168 @@
+# laravel-passkeys
+
+Passwordless login with passkeys for [Laravel for Rust](https://github.com/laravel/rust-framework),
+built on [`webauthn-rs`](https://docs.rs/webauthn-rs).
+
+Users register passkeys from their settings page, then log in with Face ID, Touch ID, Windows Hello,
+a password manager, or a security key, without typing a username. The routes are opt-in, the
+credentials live in a `passkeys` table, and a small TypeScript package in [`js/`](https://github.com/mberatsanli/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) runs the
+browser side.
+
+## Installing
+
+```shell
+cargo add laravel-passkeys
+laravel migrate
+```
+
+Register the provider, implement `PasskeyUser` for your user, and add the routes to your `web`
+routes:
+
+```rust,no_run
+# mod app {
+# use laravel::auth::{Authenticatable, RememberToken};
+# use laravel::hash::PasswordHash;
+# use laravel::model::model;
+# #[model]
+# #[derive(Authenticatable)]
+# pub struct User {
+#     pub id: i64,
+#     pub email: String,
+#     #[serde(skip)]
+#     pub password: PasswordHash,
+#     #[serde(skip)]
+#     pub remember_token: Option<RememberToken>,
+# }
+use laravel_passkeys::PasskeyUser;
+
+impl PasskeyUser for User {
+    fn passkey_username(&self) -> String {
+        self.email.clone()
+    }
+
+    async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> {
+        Self::find(id).await
+    }
+}
+# }
+# use app::User;
+use laravel::Application;
+use laravel_passkeys::{PasskeyRoutes, PasskeysServiceProvider};
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(PasskeysServiceProvider);
+    })
+    .with_routing(|routing, _| {
+        routing.web(|route| {
+            route.passkeys::<User>();
+        });
+    });
+```
+
+`find_for_passkey` is where you keep users out, such as suspended accounts: return `None` and their
+passkeys stop working.
+
+## Routes
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `POST /passkeys/options` | logged in | Starts registering a passkey |
+| `POST /passkeys` | logged in | Verifies and stores it: `{ "name": "MacBook", "credential": ... }` |
+| `GET /passkeys` | logged in | Lists the user's passkeys |
+| `DELETE /passkeys/{passkey}` | logged in | Deletes one of them |
+| `POST /passkeys/login/options` | anyone | Starts a login with any of the user's passkeys |
+| `POST /passkeys/login` | anyone | Verifies the passkey and logs its owner in: `{ "credential": ..., "remember": false }` |
+
+Every handler is public (`laravel_passkeys::store`, `laravel_passkeys::login`, ...), so you may
+register them yourself under other paths or middleware. `laravel_passkeys::passkeys(&user)` and
+`laravel_passkeys::delete(&user, id)` back a settings page of your own.
+
+Ceremony state lives in the session between the options request and the answer, and each challenge
+works once. Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`), and each passkey's
+signature counter is checked and updated, so a cloned authenticator is rejected.
+
+## The browser side
+
+The [`js/`](https://github.com/mberatsanli/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) folder is an npm package (`laravel-passkeys`) with two helpers:
+
+```ts
+import { loginWithPasskey, registerPasskey } from "laravel-passkeys";
+
+await registerPasskey("MacBook");
+
+const { redirect } = await loginWithPasskey({ remember: true });
+window.location.assign(redirect);
+```
+
+## Passkeys and two-factor authentication
+
+A passkey is already two factors: something the user has (the device holding the private key) and
+something they are or know (the biometric or PIN the authenticator checks, which the server requires
+through WebAuthn's user verification). So by default a passkey login skips the
+[`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, even for users who
+turned on TOTP for their password logins.
+
+To ask for the code after a passkey too, register the routes with `passkeys_with_two_factor`. Your
+user must implement `TwoFactorAuthenticatable` as well. Users with two-factor authentication enabled
+then get a pending challenge instead of a session, and the login answers
+`{ "redirect": "/two-factor-challenge", "two_factor": true }`:
+
+```rust,no_run
+# mod app {
+# use laravel::auth::{Authenticatable, RememberToken};
+# use laravel::hash::PasswordHash;
+# use laravel::model::model;
+# #[model]
+# #[derive(Authenticatable)]
+# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
+# impl laravel_passkeys::PasskeyUser for User {
+#     fn passkey_username(&self) -> String { self.email.clone() }
+#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+# }
+# impl laravel_two_factor::TwoFactorAuthenticatable for User {
+#     fn two_factor_account(&self) -> String { self.email.clone() }
+#     async fn find_for_two_factor(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+# }
+# }
+# use app::User;
+use laravel::prelude::*;
+use laravel_passkeys::PasskeyRoutes;
+use laravel_two_factor::TwoFactorRoutes;
+
+pub fn routes(route: &mut Router) {
+    route.passkeys_with_two_factor::<User>();
+    route.two_factor_challenge::<User>();
+}
+```
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PASSKEYS_RP_ID` | `APP_URL`'s host | The domain passkeys are bound to |
+| `PASSKEYS_ORIGIN` | `APP_URL` | The origin browsers must call from |
+| `PASSKEYS_RP_NAME` | `APP_NAME` | The name browsers show while asking for a passkey |
+| `PASSKEYS_ATTEMPTS_PER_MINUTE` | `10` | Passkey logins each client may attempt per minute |
+| `PASSKEYS_REDIRECT` | `/` | Where the login response sends the browser |
+| `PASSKEYS_TWO_FACTOR_REDIRECT` | `/two-factor-challenge` | Where users who still owe a code go, with `passkeys_with_two_factor` |
+
+The application fails to boot when these don't form a valid relying party. Browsers only allow
+passkeys on HTTPS origins and on `http://localhost`.
+
+## Cargo features
+
+An application needs none of these: its own `laravel-rust` database driver feature is enough. They
+exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database`
+feature unless a driver is enabled too. For the same reason the workspace's feature check skips the
+driverless combinations through `.cargo/hack-flags`.
+
+| Feature | Enables |
+| --- | --- |
+| `database-sqlite` | `laravel-rust/database-sqlite` |
+| `database-postgres` | `laravel-rust/database-postgres` |
+| `database-mysql` | `laravel-rust/database-mysql` |
+
+## License
+
+MIT

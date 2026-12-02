@@ -1,0 +1,111 @@
+use laravel::db;
+use laravel::model::{create, model, update};
+use laravel::time::Timestamp;
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use webauthn_rs::prelude::{AuthenticationResult, Passkey, Uuid};
+
+use crate::user::PasskeyUser;
+
+/// A registered passkey, as the `passkeys` table stores it.
+#[model(table = "passkeys")]
+pub(crate) struct StoredPasskey {
+    pub(crate) id: i64,
+    pub(crate) authenticatable_type: String,
+    pub(crate) authenticatable_id: String,
+    pub(crate) user_handle: String,
+    pub(crate) credential_id: String,
+    pub(crate) name: String,
+    #[serde(skip)]
+    pub(crate) credential: db::Json<Passkey>,
+    pub(crate) last_used_at: Option<Timestamp>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
+}
+
+/// One of a user's passkeys, as a settings page lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct RegisteredPasskey {
+    /// The passkey's key, for deleting it.
+    pub id: i64,
+    /// The name the user gave it, such as the device it lives on.
+    pub name: String,
+    /// When the user registered it.
+    pub created_at: Timestamp,
+    /// When the user last logged in with it.
+    pub last_used_at: Option<Timestamp>,
+}
+
+impl From<StoredPasskey> for RegisteredPasskey {
+    fn from(stored: StoredPasskey) -> Self {
+        Self {
+            id: stored.id,
+            name: stored.name,
+            created_at: stored.created_at,
+            last_used_at: stored.last_used_at,
+        }
+    }
+}
+
+impl StoredPasskey {
+    pub(crate) async fn of<U: PasskeyUser>(user: &U) -> laravel::Result<Vec<Self>> {
+        let owner = owner_key(user)?;
+
+        Self::query()
+            .filter(Self::authenticatable_type.eq(U::PASSKEY_TYPE) & Self::authenticatable_id.eq(owner))
+            .order_by(Self::id.asc())
+            .get()
+            .await
+    }
+
+    pub(crate) async fn find_credential(credential_id: &[u8]) -> laravel::Result<Option<Self>> {
+        Self::first_where(Self::credential_id.eq(fingerprint(credential_id))).await
+    }
+
+    pub(crate) async fn store<U: PasskeyUser>(
+        user: &U,
+        user_handle: Uuid,
+        name: String,
+        passkey: Passkey,
+    ) -> laravel::Result<Self> {
+        create!(Self {
+            authenticatable_type: U::PASSKEY_TYPE,
+            authenticatable_id: owner_key(user)?,
+            user_handle: user_handle.to_string(),
+            credential_id: fingerprint(passkey.cred_id()),
+            name,
+            credential: db::Json(passkey),
+        })
+        .await
+    }
+
+    pub(crate) async fn record_use(mut self, result: &AuthenticationResult) -> laravel::Result<()> {
+        let mut passkey = self.credential.0.clone();
+        passkey.update_credential(result);
+
+        update!(self {
+            credential: db::Json(passkey),
+            last_used_at: laravel::now(),
+        })
+        .await
+    }
+}
+
+/// The SHA-256 of a credential ID, which fits a unique index on every database.
+pub(crate) fn fingerprint(credential_id: &[u8]) -> String {
+    hex::encode(Sha256::digest(credential_id))
+}
+
+pub(crate) fn owner_key<U: PasskeyUser>(user: &U) -> laravel::Result<String> {
+    Ok(match serde_json::to_value(user.auth_id())? {
+        serde_json::Value::String(text) => text,
+        other => other.to_string(),
+    })
+}
+
+pub(crate) fn owner_from_key<Id: serde::de::DeserializeOwned>(text: &str) -> Option<Id> {
+    serde_json::from_str(text)
+        .ok()
+        .or_else(|| serde_json::from_value(serde_json::Value::String(text.to_owned())).ok())
+}

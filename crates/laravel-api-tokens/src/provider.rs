@@ -4,8 +4,8 @@ use laravel::foundation::ServiceProvider;
 
 use crate::has_api_tokens::default_expiry;
 
-/// Registers API tokens: the `API_TOKENS_*` configuration and the `personal_access_tokens`
-/// migration.
+/// Registers API tokens: the `API_TOKENS_*` configuration, the `personal_access_tokens`
+/// migration, and the `api-tokens:prune-expired` command.
 ///
 /// Every user type that owns tokens shares the table, so register the provider once and an
 /// [`ApiTokens`](crate::ApiTokens) guard for each user type:
@@ -47,6 +47,7 @@ impl ServiceProvider for ApiTokensServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.discover(env!("CARGO_CRATE_NAME"));
     }
 
     fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {

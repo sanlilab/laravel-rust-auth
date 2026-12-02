@@ -6,7 +6,7 @@ pub(crate) async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> 
             table.id();
             table.string("authenticatable_type");
             table.string("authenticatable_id");
-            table.string("user_handle").length(36).index();
+            table.string("user_handle").length(36);
             table.string("credential_id").length(64).unique();
             table.string("name");
             table.json("credential");

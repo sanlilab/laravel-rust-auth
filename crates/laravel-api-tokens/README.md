@@ -150,6 +150,21 @@ Sanctum differs here: its guard also authenticates first-party session requests,
 holds every ability. To serve logged-in users on a route that also takes tokens, leave `Abilities`
 off it and check `AccessToken::current()` in the handler, which is `None` for a session request.
 
+## Pruning expired tokens
+
+Expired tokens stay in the table until you delete them. `api-tokens:prune-expired` deletes the
+tokens that expired more than 24 hours ago, or as many hours as `--hours` says. Schedule it:
+
+```rust,no_run
+use laravel::config::Config;
+use laravel::schedule::{self, Schedule};
+
+#[schedule::tasks]
+fn schedule(schedule: &mut Schedule, _config: &Config) {
+    schedule.command("api-tokens:prune-expired --hours=24").daily();
+}
+```
+
 ## Configuration
 
 | Variable | Default | Meaning |

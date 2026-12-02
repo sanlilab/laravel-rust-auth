@@ -55,7 +55,7 @@ async fn whoami(auth: Auth<User>) -> laravel::Result<String> {
 fn base() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_env("DATABASE_URL", "sqlite::memory:")
+        .with_env("DATABASE_URL", database_url())
         .with_env("APP_URL", ORIGIN)
         .with_providers(|providers| {
             providers.add(PasskeysServiceProvider).add(TwoFactorServiceProvider);
@@ -65,6 +65,14 @@ fn base() -> ApplicationBuilder {
             auth.session::<laravel::model::Users<User>>();
         })
         .refresh_database()
+}
+
+/// In-memory SQLite, unless `TEST_DATABASE_URL` names a PostgreSQL or MySQL database to copy for
+/// each test, such as `postgres://postgres@127.0.0.1/auth_tests`. Its own variable keeps a
+/// `DATABASE_URL` exported for an application from pointing these tests at that application's
+/// server.
+fn database_url() -> String {
+    std::env::var("TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned())
 }
 
 pub(crate) fn configure() -> ApplicationBuilder {

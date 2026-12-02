@@ -37,7 +37,7 @@ pub(crate) async fn user(email: &str) -> laravel::Result<User> {
 pub(crate) fn configure() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_env("DATABASE_URL", "sqlite::memory:")
+        .with_env("DATABASE_URL", database_url())
         .with_providers(|providers| {
             providers.add(ApiTokensServiceProvider::<User>::new());
         })
@@ -64,6 +64,14 @@ pub(crate) fn configure() -> ApplicationBuilder {
             });
         })
         .refresh_database()
+}
+
+/// In-memory SQLite, unless `TEST_DATABASE_URL` names a PostgreSQL or MySQL database to copy for
+/// each test, such as `postgres://postgres@127.0.0.1/auth_tests`. Its own variable keeps a
+/// `DATABASE_URL` exported for an application from pointing these tests at that application's
+/// server.
+fn database_url() -> String {
+    std::env::var("TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned())
 }
 
 pub(crate) fn create() -> Application {

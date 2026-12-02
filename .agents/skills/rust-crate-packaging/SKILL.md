@@ -15,6 +15,7 @@ Users judge a crate by its manifest before they read a line of code: what it pul
 | `clippy.toml` | [assets/clippy.toml](assets/clippy.toml) | `unwrap`, `expect`, `panic!`, `dbg!` and printing are allowed in tests only |
 | `rustfmt.toml` | [assets/rustfmt.toml](assets/rustfmt.toml) | Same width as `laravel-rust` |
 | `.cargo/config.toml` | [assets/cargo-config.toml](assets/cargo-config.toml) | Dependency versions must be two weeks old before the resolver picks them |
+| `deny.toml` | [assets/deny.toml](assets/deny.toml) | Known vulnerabilities, unmaintained crates and non-permissive licenses fail the gate when `cargo-deny` is installed. An advisory is ignored only by id, with the reason it does not apply |
 | `Cargo.lock` | committed | The exact versions the tests ran against |
 
 Run every gate with one command from the workspace root:

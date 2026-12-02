@@ -11,7 +11,10 @@ pub(crate) async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> 
             table.big_integer("last_used_step").nullable();
             table.timestamps();
 
-            table.unique(["authenticatable_type", "authenticatable_id"]);
+            // The conventional name has 69 characters, past MySQL's limit of 64.
+            table
+                .unique(["authenticatable_type", "authenticatable_id"])
+                .name("two_factor_credentials_authenticatable_unique");
         })
         .await
 }

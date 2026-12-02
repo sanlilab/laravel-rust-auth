@@ -94,8 +94,10 @@ Ok(token.plain_text.as_str().to_owned())
 # }
 ```
 
-List a user's tokens with `user.tokens()`, revoke one with `token.revoke()`, and revoke them all
-with `user.revoke_tokens()`.
+List a user's tokens with `user.tokens()`, revoke them all with `user.revoke_tokens()`, and revoke
+one by its key with `user.revoke_token(id)`. A key that isn't one of the user's tokens is a `404`,
+so a settings page can pass the key straight from the request without letting one user revoke
+another's token. `token.revoke()` revokes a token you've already loaded.
 
 ## Protecting routes
 

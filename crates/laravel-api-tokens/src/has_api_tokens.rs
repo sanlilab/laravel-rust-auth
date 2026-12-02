@@ -97,6 +97,34 @@ pub trait HasApiTokens: Authenticatable {
         }
     }
 
+    /// Revokes one of the user's tokens by its key, such as from a settings page that lists
+    /// [`tokens`](Self::tokens). A key that isn't one of the user's tokens is a `404`, so one
+    /// user can't revoke another's token.
+    ///
+    /// # Errors
+    ///
+    /// Fails with a `404` when the user has no token with the key, and when the token can't be
+    /// deleted.
+    fn revoke_token(&self, id: i64) -> impl Future<Output = laravel::Result<()>> + Send {
+        let owner = key_to_text(&self.auth_id());
+
+        async move {
+            let revoked = PersonalAccessToken::query()
+                .filter(
+                    PersonalAccessToken::id.eq(id)
+                        & PersonalAccessToken::tokenable_type.eq(Self::TOKENABLE_TYPE)
+                        & PersonalAccessToken::tokenable_id.eq(owner?),
+                )
+                .delete()
+                .await?;
+
+            if revoked == 0 {
+                return Err(laravel::abort(404));
+            }
+            Ok(())
+        }
+    }
+
     /// Revokes every token the user owns, returning how many there were.
     ///
     /// # Errors

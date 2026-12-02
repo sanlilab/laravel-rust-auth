@@ -92,6 +92,37 @@ async fn a_revoked_token_is_rejected(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test(app = common::create)]
+async fn a_user_revokes_one_of_their_tokens_by_its_key(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let laptop = user.create_token("laptop", ["*"]).await?;
+    let phone = user.create_token("phone", ["*"]).await?;
+
+    user.revoke_token(laptop.token.id).await?;
+
+    app.get("/api/me")
+        .token(laptop.plain_text.as_str())
+        .await
+        .assert_unauthorized();
+    app.get("/api/me").token(phone.plain_text.as_str()).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_user_cannot_revoke_someone_elses_token(app: Application) -> laravel::Result<()> {
+    let taylor = user("taylor@laravel.com").await?;
+    let abigail = user("abigail@laravel.com").await?;
+    let token = taylor.create_token("laptop", ["*"]).await?;
+
+    let error = abigail.revoke_token(token.token.id).await.unwrap_err();
+
+    assert_eq!(error.status(), 404);
+    app.get("/api/me").token(token.plain_text.as_str()).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn revoking_every_token_logs_out_every_client(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
     let laptop = user.create_token("laptop", ["*"]).await?;

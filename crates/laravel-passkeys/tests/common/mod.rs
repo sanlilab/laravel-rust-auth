@@ -147,9 +147,13 @@ impl Browser {
             .await)
     }
 
-    /// Answers registration options the way `navigator.credentials.create` would.
+    /// Answers registration options the way `navigator.credentials.create` would. The software
+    /// authenticator refuses to create resident keys, so the browser asks it for a plain
+    /// credential and keeps the user handle itself, for `get`.
     pub(crate) fn create(&mut self, options: &Value) -> laravel::Result<Value> {
-        let parsed: CreationChallengeResponse = serde_json::from_value(options.clone())?;
+        let mut plain = options.clone();
+        plain["publicKey"]["authenticatorSelection"]["requireResidentKey"] = json!(false);
+        let parsed: CreationChallengeResponse = serde_json::from_value(plain)?;
         let credential = self
             .authenticator
             .do_registration(origin()?, parsed)

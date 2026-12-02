@@ -5,6 +5,7 @@ use laravel::session::Session;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{CreationChallengeResponse, PasskeyRegistration, RegisterPublicKeyCredential, Uuid};
+use webauthn_rs_proto::ResidentKeyRequirement;
 
 use crate::credential::{RegisteredPasskey, StoredPasskey};
 use crate::error::PasskeyError;
@@ -48,7 +49,7 @@ pub async fn registration_options<U: PasskeyUser>(
         .map(|passkey| passkey.credential.0.cred_id().clone())
         .collect();
 
-    let (options, state) = relying_party
+    let (mut options, state) = relying_party
         .0
         .start_passkey_registration(
             user_handle,
@@ -57,6 +58,11 @@ pub async fn registration_options<U: PasskeyUser>(
             Some(exclude),
         )
         .map_err(|error| PasskeyError::Configuration(error.to_string()))?;
+    // Logging in asks for no username, so a passkey the authenticator doesn't keep as a
+    // discoverable credential could never log in. `webauthn-rs` discourages them by default.
+    let selection = options.public_key.authenticator_selection.get_or_insert_default();
+    selection.resident_key = Some(ResidentKeyRequirement::Required);
+    selection.require_resident_key = true;
 
     session.put(REGISTRATION, PendingRegistration { user_handle, state });
 

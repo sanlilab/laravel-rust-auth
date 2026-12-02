@@ -2144,6 +2144,7 @@ dependencies = [
  "totp-rs",
  "webauthn-authenticator-rs",
  "webauthn-rs",
+ "webauthn-rs-proto",
 ]
 
 [[package]]

@@ -29,6 +29,24 @@ async fn a_user_registers_a_passkey(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test(app = common::create)]
+async fn registration_asks_for_a_passkey_that_can_log_in_without_a_username(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+
+    app.post("/passkeys/options")
+        .acting_as(&user)
+        .header("accept", "application/json")
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "publicKey": {
+                "authenticatorSelection": { "residentKey": "required", "requireResidentKey": true },
+            },
+        }));
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn guests_cannot_register_passkeys(app: Application) {
     app.post("/passkeys/options")
         .header("accept", "application/json")

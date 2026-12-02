@@ -19,6 +19,7 @@ sha2 = "0.11.1"
 subtle = "2.6.1"
 thiserror = "2.0.21"
 webauthn-rs = { version = "0.6.2", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }
+webauthn-rs-proto = { version = "0.6.2", default-features = false }
 webauthn-authenticator-rs = { version = "0.6.2", default-features = false, features = ["softpasskey"] }
 laravel-two-factor = { version = "0.1.0", path = "crates/laravel-two-factor" }
 totp-rs = { version = "6.0.0", default-features = false, features = ["std", "otpauth", "gen_secret", "zeroize"] }

@@ -82,6 +82,10 @@ Ceremony state lives in the session between the options request and the answer, 
 works once. Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`), and each passkey's
 signature counter is checked and updated, so a cloned authenticator is rejected.
 
+Logging in asks for no username, so the registration options require a discoverable passkey
+(`residentKey: "required"`). Any WebAuthn client, such as a native app, may pass them to the
+authenticator unchanged.
+
 ## The browser side
 
 The [`js/`](https://github.com/mberatsanli/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) folder is an npm package (`laravel-passkeys`) with two helpers:

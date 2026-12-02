@@ -85,12 +85,6 @@ export async function registerPasskey(name?: string, options: PasskeyOptions = {
       challenge: fromBase64Url(publicKey.challenge),
       user: { ...publicKey.user, id: fromBase64Url(publicKey.user.id) },
       excludeCredentials: (publicKey.excludeCredentials ?? []).map(toDescriptor),
-      authenticatorSelection: {
-        ...publicKey.authenticatorSelection,
-        // Logging in without a username needs the passkey to be discoverable...
-        residentKey: "required",
-        requireResidentKey: true,
-      },
     },
   });
 

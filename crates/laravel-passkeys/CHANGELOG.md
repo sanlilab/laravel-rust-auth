@@ -1,0 +1,16 @@
+# Changelog
+
+Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
+
+## 0.1.0 (unreleased)
+
+The first release.
+
+- `PasskeyRoutes::passkeys` registers six routes for registering, listing, deleting and logging in with discoverable passkeys, and lets the application give middleware to every route, to the four that manage passkeys, or to the two login routes. The handlers live in `handlers`, and `passkeys(&user)` and `delete(&user, id)` back a settings page of the application's own.
+- The options handlers return `RegistrationOptions` and `LoginOptions`, which serialize as WebAuthn's JSON and keep `webauthn-rs` types out of the public API.
+- A ceremony's state waits in the cache under a random ID that the session holds, and works once, even when a client sends the same session cookie again. A registration belongs to the user who asked for its options.
+- A login whose signature counter isn't above the last one seen is rejected, for authenticators that keep a counter. Logins are rate limited per client by `PASSKEYS_ATTEMPTS_PER_MINUTE`.
+- Each user type names itself with `PASSKEY_TYPE`, which has no default, and a passkey logs in only users of its type and user handle.
+- The `two-factor` feature, off by default, adds `passkeys_with_two_factor`, whose login sends users with `laravel-two-factor` enabled to its challenge.
+- `PasskeysServiceProvider` registers the `PASSKEYS_*` configuration, the `passkeys` migration and the relying party, and stops the boot when the settings can't work.
+- The `js/` folder holds `@sanlilab/laravel-passkeys`, browser helpers for registering a passkey and logging in with one.

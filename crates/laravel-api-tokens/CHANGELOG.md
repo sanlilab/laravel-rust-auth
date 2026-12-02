@@ -1,0 +1,13 @@
+# Changelog
+
+Notable changes to `laravel-api-tokens`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
+
+## 0.1.0 (unreleased)
+
+The first release.
+
+- `HasApiTokens` gives a user model `create_token(name, abilities)`, with `expires_in`, `expires_at` and `never_expires`, as well as `tokens()`, `revoke_token(id)` and `revoke_tokens()`. `revoke_token` answers `404` for a key that isn't one of the user's tokens. Each user type names itself with `TOKENABLE_TYPE`, which has no default, and loads its users with `find_for_api_token`.
+- A token reads `{prefix}{id}|{secret}`. The database keeps only the SHA-256 hash of its 40-character secret, compared in constant time. The plain text is shown once in `NewAccessToken`, is wiped from memory when dropped, and never appears in `Debug` output.
+- `ApiTokens<U>` is a request guard for `Authenticate::via`. It reads the `Authorization: Bearer` header, accepts only unexpired tokens of its own user type, records `last_used_at`, and makes the token available to `AccessToken::current()`. An application registers one per user type as a service.
+- The `Abilities::all` and `Abilities::any` middleware answer `401` to a request without a token, a session-authenticated one included, and `403` with `ApiTokenError::MissingAbility` to a token without the abilities. An empty list of abilities doesn't compile.
+- `ApiTokensServiceProvider` registers `API_TOKENS_EXPIRATION` and `API_TOKENS_PREFIX`, the `personal_access_tokens` migration, and the `api-tokens:prune-expired --hours=24` command. The application doesn't boot when `API_TOKENS_EXPIRATION` can't be turned into an expiry date.

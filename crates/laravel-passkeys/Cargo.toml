@@ -9,7 +9,7 @@ repository.workspace = true
 keywords = ["laravel", "passkeys", "webauthn", "authentication"]
 categories.workspace = true
 readme = "README.md"
-include = ["src/**", "database/**", "build.rs", "Cargo.toml", "README.md", "LICENSE"]
+include = ["/src/**", "/database/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [features]
 default = []

@@ -1,11 +1,18 @@
 # laravel-passkeys
 
+<a href="https://sanlilab.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-dark.svg">
+    <img alt="Made by SanliLab" src="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-light.svg" height="32">
+  </picture>
+</a>
+
 Passwordless login with passkeys for [Laravel for Rust](https://github.com/laravel/rust-framework),
 built on [`webauthn-rs`](https://docs.rs/webauthn-rs).
 
 Users register passkeys from their settings page, then log in with Face ID, Touch ID, Windows Hello,
 a password manager, or a security key, without typing a username. The routes are opt-in, the
-credentials live in a `passkeys` table, and a small TypeScript package in [`js/`](https://github.com/mberatsanli/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) runs the
+credentials live in a `passkeys` table, and a small TypeScript package in [`js/`](https://github.com/sanlilab/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) runs the
 browser side.
 
 ## Installing
@@ -93,10 +100,10 @@ authenticator unchanged.
 
 ## The browser side
 
-The [`js/`](https://github.com/mberatsanli/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) folder is an npm package (`laravel-passkeys`) with two helpers:
+The [`js/`](https://github.com/sanlilab/laravel-rust-auth/tree/main/crates/laravel-passkeys/js) folder is an npm package (`@sanlilab/laravel-passkeys`) with two helpers:
 
 ```ts
-import { loginWithPasskey, registerPasskey } from "laravel-passkeys";
+import { loginWithPasskey, registerPasskey } from "@sanlilab/laravel-passkeys";
 
 await registerPasskey("MacBook");
 

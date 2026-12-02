@@ -1,5 +1,12 @@
 # laravel-api-tokens
 
+<a href="https://sanlilab.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-dark.svg">
+    <img alt="Made by SanliLab" src="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-light.svg" height="32">
+  </picture>
+</a>
+
 Hashed, scoped, expiring API tokens for [Laravel for Rust](https://github.com/laravel/rust-framework).
 
 Users create personal access tokens, one per device or integration. The plain-text token is shown

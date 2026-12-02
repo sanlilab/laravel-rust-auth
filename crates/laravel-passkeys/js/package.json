@@ -1,12 +1,12 @@
 {
-  "name": "laravel-passkeys",
+  "name": "@sanlilab/laravel-passkeys",
   "version": "0.1.0",
   "description": "Browser helpers for laravel-passkeys: register a passkey and log in with one.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mberatsanli/laravel-rust-auth.git",
+    "url": "git+https://github.com/sanlilab/laravel-rust-auth.git",
     "directory": "crates/laravel-passkeys/js"
   },
   "keywords": ["laravel", "passkeys", "webauthn"],

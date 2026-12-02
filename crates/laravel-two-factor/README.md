@@ -1,5 +1,12 @@
 # laravel-two-factor
 
+<a href="https://sanlilab.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-dark.svg">
+    <img alt="Made by SanliLab" src="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-light.svg" height="32">
+  </picture>
+</a>
+
 TOTP two-factor authentication with recovery codes for
 [Laravel for Rust](https://github.com/laravel/rust-framework), built on
 [`totp-rs`](https://docs.rs/totp-rs).

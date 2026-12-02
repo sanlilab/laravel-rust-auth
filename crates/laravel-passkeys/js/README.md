@@ -1,15 +1,22 @@
 # laravel-passkeys (browser)
 
+<a href="https://sanlilab.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-dark.svg">
+    <img alt="Made by SanliLab" src="https://raw.githubusercontent.com/sanlilab/assets/main/logo/made-by-sanlilab-light.svg" height="32">
+  </picture>
+</a>
+
 Browser helpers for the Rust crate [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys).
 They call the routes `route.passkeys::<User>()` registers, run the browser's WebAuthn ceremony, and
 send the result back. No dependencies.
 
 ```shell
-npm install laravel-passkeys
+npm install @sanlilab/laravel-passkeys
 ```
 
 ```ts
-import { loginWithPasskey, registerPasskey } from "laravel-passkeys";
+import { loginWithPasskey, registerPasskey } from "@sanlilab/laravel-passkeys";
 
 // On the settings page, for a logged-in user...
 await registerPasskey("MacBook");

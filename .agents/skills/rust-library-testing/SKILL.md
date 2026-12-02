@@ -34,6 +34,7 @@ A library's tests are the proof behind its promises. Each test fails for one rea
 - Doctests are tests. Every public example compiles and runs. Edition 2024 merges a crate's doctests into one binary, so they are cheap.
 - Helpers users need for their own tests, such as fakes and builders, live behind a `test-util` feature. Nothing test-only is reachable in a normal build.
 - `unwrap` and `expect` are fine inside tests. The lint configuration allows them there.
+- To prove a test catches a defect, break the code on purpose and watch the test fail. Use `cargo mutants -f <file> --re <function>` when it is installed. A hand-written script must build in its own `CARGO_TARGET_DIR`, never the repository's: Cargo decides freshness from file times, so a mutant built into the shared directory stays there after the source is restored, and the next run tests the mutant.
 
 ## The matrix
 

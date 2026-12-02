@@ -101,6 +101,19 @@ Update on purpose: run `cargo update`, run the gates, and commit the lockfile by
 - Test helpers for users go behind `test-util`.
 - The gate checks each feature alone with `cargo hack` when it is installed. When a crate cannot build without one of several features, such as a database driver, put the cargo-hack flags that skip the impossible combinations in `.cargo/hack-flags`, for example `--exclude-no-default-features --exclude-features default`, and say why in the README.
 
+## Guides and an agent skill in every crate
+
+A crate ships its own documentation, the way `laravel-rust` ships `docs/`, so the coding agent in an application reads the guides for the exact version in that application's `Cargo.lock`, offline.
+
+- Guides go in `crates/<crate>/docs/`, with `documentation.md` as the index. Use the framework's format: a title, a table of contents, and `<a name="...">` above each heading. Split by task, such as installation, the crate's main verb, routing, errors and testing.
+- Write the guides from the code: every environment variable, builder method, error variant, limit and test helper. Say what the crate doesn't do. Check any behavior you describe against the source, including the framework's.
+- `lib.rs` includes every guide under `#[cfg(doctest)]`, as a `#[doc = include_str!("../docs/<guide>.md")]` item, so every Rust block in the guides compiles. Tag blocks that aren't Rust as `shell`, `json` or `js`. A `#[laravel::test]` function is dropped when a doctest compiles, so run test examples once as real tests in a scratch application.
+- The skill goes in `crates/<crate>/skills/<crate>/SKILL.md` in the [Agent Skills](https://agentskills.io) format, with `scripts/docs-path.sh` beside it that finds the crate through `cargo metadata` and prints its `docs` directory. It tells the agent to read the guides first, maps tasks to guides, and lists only the rules agents get wrong. Keep it short.
+- Add `docs/**` and `skills/**` to the crate's `include`, and check them in `cargo package --list -p <crate>`.
+- A root `skills.sh.json` with `{"paths": ["./crates"]}` lets the skills CLI find crate skills past `.agents/skills/`. Each README gives the install command, `npx skills add <owner>/<repo> --skill <crate>`.
+- The README stays the crate's front page: what it does, installation, one example, the guides linked by absolute URL (relative links break on docs.rs), and the skill install command.
+- A change to a public item, limit, error or variable updates its guide in the same commit.
+
 ## Release
 
 Agents never publish. The maintainer does. To prepare:

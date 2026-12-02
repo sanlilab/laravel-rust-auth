@@ -1,6 +1,6 @@
 ---
 name: rust-senior-review
-description: The final review pass a senior Rust engineer gives a change before it ships. Use before reporting any Rust work as done, before committing a finished crate or feature, when asked to review or clean up Rust code, and whenever code was ported from PHP, TypeScript or another language. Finds what compilers and lints miss: code shaped like another language, needless abstraction, clone-driven ownership, leaked secrets, weak tests and public API that should be private.
+description: "The final review pass a senior Rust engineer gives a change before it ships. Use before reporting any Rust work as done, before committing a finished crate or feature, when asked to review or clean up Rust code, and whenever code was ported from PHP, TypeScript or another language. Finds what compilers and lints miss: code shaped like another language, needless abstraction, clone-driven ownership, leaked secrets, weak tests and public API that should be private."
 ---
 
 # Senior review pass

@@ -182,7 +182,8 @@ pub fn routes(route: &mut Router) {
 
 A passkey already proves possession of a device and the user's presence, so
 [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys) logs users in without this
-challenge by default. Its `PASSKEYS_TWO_FACTOR=true` setting asks for the code after a passkey too.
+challenge by default. Register its routes with `passkeys_with_two_factor` to ask for the code after a
+passkey too.
 
 ## Configuration
 
@@ -198,7 +199,8 @@ challenge by default. Its `PASSKEYS_TWO_FACTOR=true` setting asks for the code a
 
 An application needs none of these: its own `laravel-rust` database driver feature is enough. They
 exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database`
-feature unless a driver is enabled too.
+feature unless a driver is enabled too. For the same reason the workspace's feature check skips the
+driverless combinations through `.cargo/hack-flags`.
 
 | Feature | Enables |
 | --- | --- |

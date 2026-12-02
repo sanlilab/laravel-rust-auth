@@ -131,7 +131,8 @@ Override either in `src/app.rs` with `config.section_mut::<ApiTokensConfig>()`.
 
 An application needs none of these: its own `laravel-rust` database driver feature is enough. They
 exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database`
-feature unless a driver is enabled too.
+feature unless a driver is enabled too. For the same reason the workspace's feature check skips the
+driverless combinations through `.cargo/hack-flags`.
 
 | Feature | Enables |
 | --- | --- |

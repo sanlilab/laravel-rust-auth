@@ -9,7 +9,8 @@ repository.workspace = true
 keywords = ["laravel", "api", "tokens", "authentication"]
 categories.workspace = true
 readme = "README.md"
-include = ["/src/**", "/database/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+# `docs/` and `skills/` ship so an application reads the guides and the skill of its installed version.
+include = ["/src/**", "/database/**", "/docs/**", "/skills/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [features]
 default = []

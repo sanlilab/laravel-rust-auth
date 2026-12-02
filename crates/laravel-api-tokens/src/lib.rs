@@ -20,6 +20,28 @@ pub use self::plain_text::PlainTextToken;
 pub use self::provider::ApiTokensServiceProvider;
 pub use self::token::{NewAccessToken, PersonalAccessToken};
 
+/// The guides in `docs/`, whose examples compile as doctests.
+#[cfg(doctest)]
+mod guides {
+    #[doc = include_str!("../docs/installation.md")]
+    struct Installation;
+
+    #[doc = include_str!("../docs/tokens.md")]
+    struct Tokens;
+
+    #[doc = include_str!("../docs/authentication.md")]
+    struct Authentication;
+
+    #[doc = include_str!("../docs/abilities.md")]
+    struct Abilities;
+
+    #[doc = include_str!("../docs/pruning.md")]
+    struct Pruning;
+
+    #[doc = include_str!("../docs/testing.md")]
+    struct Testing;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

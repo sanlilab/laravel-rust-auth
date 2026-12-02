@@ -202,7 +202,7 @@ passkey too.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TWO_FACTOR_ISSUER` | `APP_NAME` | The name authenticator apps show next to the account |
+| `TWO_FACTOR_ISSUER` | `APP_NAME` | The name authenticator apps show next to the account; it can't contain `:` |
 | `TWO_FACTOR_RECOVERY_CODES` | `8` | How many recovery codes a user gets |
 | `TWO_FACTOR_WINDOW` | `1` | How many 30-second steps a code may be early or late |
 | `TWO_FACTOR_ATTEMPTS_PER_MINUTE` | `5` | Answers a pending login may submit per minute; a correct one starts the count over |

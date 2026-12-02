@@ -74,6 +74,28 @@ async fn concurrent_wrong_confirmation_codes_cannot_outrun_the_throttle(_app: Ap
 }
 
 #[laravel::test(app = common::create)]
+async fn an_account_name_with_a_colon_cannot_enable_two_factor(_app: Application) -> laravel::Result<()> {
+    let user = user("taylor:admin@laravel.com").await?;
+
+    let error = two_factor::enable(&user).await.unwrap_err();
+
+    assert!(matches!(
+        error.downcast_ref::<TwoFactorError>(),
+        Some(TwoFactorError::InvalidAccountName)
+    ));
+    assert_two_factor_is_off(&user).await?;
+
+    Ok(())
+}
+
+async fn assert_two_factor_is_off(user: &common::User) -> laravel::Result<()> {
+    assert!(!two_factor::is_enabled(user).await?);
+    assert_eq!(two_factor::remaining_recovery_codes(user).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn confirming_without_enabling_first_fails(_app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
 

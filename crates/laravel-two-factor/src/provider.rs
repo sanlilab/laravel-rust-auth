@@ -1,9 +1,14 @@
 use laravel::config::{Config, Env};
-use laravel::container::Registrar;
+use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
+
+use crate::error::TwoFactorError;
+use crate::totp;
 
 /// Registers two-factor authentication: the `TWO_FACTOR_*` configuration and the migrations
 /// for the `two_factor_credentials` and `two_factor_recovery_codes` tables.
+///
+/// Booting fails when the settings can't work, such as an issuer that contains `:`.
 ///
 /// ```no_run
 /// use laravel::Application;
@@ -24,4 +29,24 @@ impl ServiceProvider for TwoFactorServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
     }
+
+    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
+        std::future::ready(check_settings(app.config()))
+    }
+}
+
+fn check_settings(config: &Config) -> laravel::Result<()> {
+    let issuer = totp::issuer(config);
+    if issuer.contains(':') {
+        return Err(misconfigured(format!(
+            "the issuer `{issuer}` contains `:`, which the `otpauth://` URL can't hold: set \
+             TWO_FACTOR_ISSUER to a name without it"
+        )));
+    }
+
+    Ok(())
+}
+
+fn misconfigured(reason: String) -> laravel::Error {
+    TwoFactorError::Configuration(reason.into()).into()
 }

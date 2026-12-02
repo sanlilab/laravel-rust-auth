@@ -27,7 +27,18 @@ pub enum TwoFactorError {
     #[status(401)]
     NoPendingLogin,
 
-    /// The authenticator secret couldn't be built, such as when the account name contains `:`.
+    /// The user's [account name](crate::TwoFactorAuthenticatable::two_factor_account) contains
+    /// `:`, which the `otpauth://` URL authenticator apps scan can't hold.
+    #[error("the two-factor account name contains `:`")]
+    #[status(422)]
+    InvalidAccountName,
+
+    /// The settings can't work, such as an issuer that contains `:`. The application doesn't boot.
+    #[error("two-factor authentication is misconfigured")]
+    #[status(500)]
+    Configuration(#[source] Box<dyn std::error::Error + Send + Sync>),
+
+    /// The authenticator secret couldn't be built.
     #[error("the authenticator secret could not be set up: {0}")]
     #[status(500)]
     Setup(String),

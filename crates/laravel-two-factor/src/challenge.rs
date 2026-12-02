@@ -157,10 +157,7 @@ pub async fn pass_challenge<U: TwoFactorAuthenticatable>(
         }
         (None, code) => {
             let code = code.as_deref().unwrap_or_default();
-            throttled(&key, AnswerField::CODE, async || {
-                check_code(&user, &credential, code).await
-            })
-            .await?;
+            throttled(&key, AnswerField::CODE, async || check_code(&credential, code).await).await?;
         }
     }
 

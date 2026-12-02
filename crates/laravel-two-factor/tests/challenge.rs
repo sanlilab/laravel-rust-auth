@@ -60,6 +60,27 @@ async fn the_current_code_completes_the_login(app: Application) -> laravel::Resu
 }
 
 #[laravel::test(app = common::create)]
+async fn codes_still_work_after_the_account_name_gains_a_colon(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let (mut user, setup) = user_with_two_factor("taylor@laravel.com").await?;
+    laravel::model::update!(user {
+        email: "taylor:admin@laravel.com"
+    })
+    .await?;
+    app.travel(30.seconds());
+    let login = log_in(&app, "taylor:admin@laravel.com").await;
+
+    app.post("/two-factor-challenge")
+        .with_cookies_from(&login)
+        .form([("code", current_code(&setup)?.as_str())])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_wrong_code_is_rejected(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     user_with_two_factor("taylor@laravel.com").await?;

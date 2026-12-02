@@ -15,7 +15,8 @@ use laravel::config::Section;
 #[derive(Debug, Clone, Section)]
 #[non_exhaustive]
 pub struct TwoFactorConfig {
-    /// The name authenticator apps show next to the account. Defaults to the app's name.
+    /// The name authenticator apps show next to the account. Defaults to the app's name. It can't
+    /// contain `:`: the application doesn't boot when it does.
     #[env("TWO_FACTOR_ISSUER")]
     pub issuer: Option<String>,
 

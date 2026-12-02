@@ -33,7 +33,8 @@ pub trait TwoFactorAuthenticatable: Authenticatable {
     /// authentication. Give each type that implements this trait its own name.
     const TWO_FACTOR_TYPE: &'static str = "user";
 
-    /// The account name authenticator apps show, such as the user's email address.
+    /// The account name authenticator apps show, such as the user's email address. It can't
+    /// contain `:`, which the `otpauth://` URL uses to separate it from the issuer.
     fn two_factor_account(&self) -> String;
 
     /// The user with the key, or `None` when the user doesn't exist or may not log in.

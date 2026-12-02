@@ -91,7 +91,8 @@ impl fmt::Debug for Setup {
 /// # Errors
 ///
 /// Fails with [`TwoFactorError::AlreadyEnabled`] when the user has already confirmed
-/// two-factor authentication, and when the database can't be written.
+/// two-factor authentication, with [`TwoFactorError::InvalidAccountName`] when the user's account
+/// name contains `:`, and when the database can't be written.
 pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Setup> {
     if Credential::of(user)
         .await?
@@ -101,10 +102,7 @@ pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Se
     }
 
     let secret = totp::generate_secret();
-    let authenticator = totp::authenticator(&secret, user.two_factor_account())?;
-    let url = authenticator
-        .to_url()
-        .map_err(|error| TwoFactorError::Setup(error.to_string()))?;
+    let url = totp::setup_url(&secret, user.two_factor_account())?;
 
     let recovery_codes = laravel::db::transaction(async |_| {
         let credential = Credential::start(user, secret.clone()).await?;
@@ -145,10 +143,7 @@ pub async fn confirm<U: TwoFactorAuthenticatable>(user: &U, code: &str) -> larav
     }
 
     let key = format!("two_factor:confirm:{}:{}", U::TWO_FACTOR_TYPE, owner_key(user)?);
-    throttled(&key, AnswerField::CODE, async || {
-        check_code(user, &credential, code).await
-    })
-    .await?;
+    throttled(&key, AnswerField::CODE, async || check_code(&credential, code).await).await?;
 
     let mut credential = credential;
     update!(credential {
@@ -213,12 +208,8 @@ pub async fn remaining_recovery_codes<U: TwoFactorAuthenticatable>(user: &U) -> 
 }
 
 /// Accepts the code once, when it's the current one for the credential.
-pub(crate) async fn check_code<U: TwoFactorAuthenticatable>(
-    user: &U,
-    credential: &Credential,
-    code: &str,
-) -> laravel::Result<bool> {
-    let authenticator = totp::authenticator(&credential.secret, user.two_factor_account())?;
+pub(crate) async fn check_code(credential: &Credential, code: &str) -> laravel::Result<bool> {
+    let authenticator = totp::authenticator(&credential.secret)?;
 
     Ok(match totp::matching_step(&authenticator, code)? {
         Some(step) => credential.claim_step(step).await?,

@@ -142,6 +142,12 @@ async fn deploy() -> laravel::Result<&'static str> {
 A token authenticates its owner while it exists, hasn't expired, and belongs to the guard's user
 type (`HasApiTokens::TOKENABLE_TYPE`). Every use records `last_used_at`.
 
+Abilities belong to tokens. A request that the session authenticated, such as one from your own
+frontend, has no token, so `Abilities` answers it with a `401` even when the user is logged in.
+Sanctum differs here: its guard also authenticates first-party session requests, and such a request
+holds every ability. To serve logged-in users on a route that also takes tokens, leave `Abilities`
+off it and check `AccessToken::current()` in the handler, which is `None` for a session request.
+
 ## Configuration
 
 | Variable | Default | Meaning |

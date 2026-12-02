@@ -69,8 +69,10 @@ impl From<&PersonalAccessToken> for AccessToken {
 
 /// Middleware that lets a request through only when its API token has the abilities.
 ///
-/// Requests without a token get a `401`, and tokens missing an ability get a `403`. Put it
-/// after [`Authenticate::via`](laravel::auth::Authenticate::via):
+/// Requests without a token get a `401`, and tokens missing an ability get a `403`. Abilities
+/// belong to tokens, so a request that the session authenticated gets the `401` too, unlike
+/// with Sanctum, whose guard lets first-party session requests through with every ability. Put
+/// it after [`Authenticate::via`](laravel::auth::Authenticate::via):
 ///
 /// ```no_run
 /// use laravel::prelude::*;

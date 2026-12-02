@@ -1,0 +1,9 @@
+- ## Getting Started
+    - [Installation](installation.md)
+    - [Configuration and Limits](configuration.md)
+- ## Two-Factor Authentication
+    - [Enabling and Confirming](enabling.md)
+    - [The Login Challenge](challenge.md)
+    - [Recovery Codes](recovery-codes.md)
+- ## Operations
+    - [Testing](testing.md)

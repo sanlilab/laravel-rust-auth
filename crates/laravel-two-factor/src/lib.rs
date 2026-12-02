@@ -26,6 +26,28 @@ pub use self::setup::{
 };
 pub use self::user::TwoFactorAuthenticatable;
 
+/// The guides in `docs/`, whose examples compile as doctests.
+#[cfg(doctest)]
+mod guides {
+    #[doc = include_str!("../docs/installation.md")]
+    struct Installation;
+
+    #[doc = include_str!("../docs/configuration.md")]
+    struct Configuration;
+
+    #[doc = include_str!("../docs/enabling.md")]
+    struct Enabling;
+
+    #[doc = include_str!("../docs/challenge.md")]
+    struct Challenge;
+
+    #[doc = include_str!("../docs/recovery-codes.md")]
+    struct RecoveryCodes;
+
+    #[doc = include_str!("../docs/testing.md")]
+    struct Testing;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

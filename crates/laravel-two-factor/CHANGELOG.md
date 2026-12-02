@@ -13,3 +13,5 @@ The first release.
 - Codes are checked with the secret alone, so the issuer and account name only go into the `otpauth://` URL. An issuer with `:` stops the application from booting, and `enable` fails with `TwoFactorError::InvalidAccountName` for an account name with one.
 - The `Required` middleware lets through only users with two-factor authentication enabled, and can redirect the others to a setup page.
 - `TwoFactorServiceProvider` registers the `TWO_FACTOR_*` configuration and the migrations, and stops the boot when the settings can't work.
+- Guides in `docs/`, shipped in the crate so they match the installed version: installation, configuration and limits, enabling and confirming, the login challenge, recovery codes, and testing. Their Rust examples compile as doctests.
+- An Agent Skill in `skills/laravel-two-factor/`, also shipped in the crate, that points coding agents at the installed guides with `scripts/docs-path.sh`. Install it with `npx skills add sanlilab/laravel-rust-auth --skill laravel-two-factor`.

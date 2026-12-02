@@ -81,6 +81,9 @@ pub(crate) fn configure() -> ApplicationBuilder {
                         .get("/servers", async || "servers")
                         .middleware(Abilities::all(["servers:read"]));
                     route
+                        .post("/deploys", async || "deploying")
+                        .middleware(Abilities::all(["servers:read", "servers:deploy"]));
+                    route
                         .delete("/servers", async || "deleted")
                         .middleware(Abilities::any(["servers:delete", "servers:admin"]));
                 });

@@ -61,6 +61,25 @@ async fn an_unknown_passkey_is_rejected(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test(app = common::create)]
+async fn a_passkey_answered_with_another_user_handle_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    let (options, mut credential) = browser.sign_in(&app).await?;
+    credential["response"]["userHandle"] = json!("AAAAAAAAAAAAAAAAAAAAAA");
+
+    app.post("/passkeys/login")
+        .with_cookies_from(&options)
+        .json(json!({ "credential": credential }))
+        .await
+        .assert_unprocessable()
+        .assert_error_where(|error: &PasskeyError| matches!(error, PasskeyError::Rejected(_)))
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_signature_for_another_challenge_is_rejected(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
     let mut browser = Browser::new();

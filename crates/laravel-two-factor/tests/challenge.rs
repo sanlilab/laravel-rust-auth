@@ -140,6 +140,33 @@ async fn a_code_is_accepted_only_once(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test(app = common::create)]
+async fn a_code_from_before_one_already_used_is_rejected(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let (user, setup) = user_with_two_factor("taylor@laravel.com").await?;
+    app.travel(30.seconds());
+    let now = laravel::now().timestamp().as_second();
+
+    let first = log_in(&app, "taylor@laravel.com").await;
+    app.post("/two-factor-challenge")
+        .with_cookies_from(&first)
+        .form([("code", code_at(&setup, now + 30)?.as_str())])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&user);
+
+    let second = log_in(&app, "taylor@laravel.com").await;
+    app.post("/two-factor-challenge")
+        .with_cookies_from(&second)
+        .header("accept", "application/json")
+        .form([("code", code_at(&setup, now)?.as_str())])
+        .await
+        .assert_invalid(&["code"])
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_code_from_long_ago_is_rejected(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     let (_, setup) = user_with_two_factor("taylor@laravel.com").await?;

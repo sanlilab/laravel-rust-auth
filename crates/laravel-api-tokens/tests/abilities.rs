@@ -37,6 +37,29 @@ async fn a_token_missing_the_ability_is_forbidden(app: Application) -> laravel::
 }
 
 #[laravel::test(app = common::create)]
+async fn every_ability_is_needed_when_all_are_required(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let reader = user.create_token("reader", ["servers:read"]).await?;
+    let deployer = user
+        .create_token("deployer", ["servers:read", "servers:deploy"])
+        .await?;
+
+    app.post("/api/deploys")
+        .token(reader.plain_text.as_str())
+        .await
+        .assert_forbidden()
+        .assert_error_where(|error: &ApiTokenError| {
+            matches!(error, ApiTokenError::MissingAbility(ability) if ability == "servers:deploy")
+        });
+    app.post("/api/deploys")
+        .token(deployer.plain_text.as_str())
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn the_wildcard_ability_allows_everything(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
     let token = user.create_token("admin", ["*"]).await?;

@@ -53,7 +53,8 @@ The server then:
 4. Verifies the signature with the stored public key, and the challenge, the origin, the relying party ID, and user verification, with `webauthn-rs`.
 5. Loads the owner with `find_for_passkey`.
 6. Checks the [signature counter](security.md#the-signature-counter), and records it with `last_used_at`.
-7. Logs the user in. Logging in regenerates the session ID.
+7. Starts the client's [attempts](security.md#rate-limits) over.
+8. Logs the user in. Logging in regenerates the session ID.
 
 <a name="the-response"></a>
 ## The response

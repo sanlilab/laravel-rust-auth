@@ -218,7 +218,7 @@ With the [`two-factor` feature](two-factor.md), the same helper tests a login th
 <a name="testing-throttling"></a>
 ## Testing throttling
 
-The login's rate limit counts every request before it reads the body, so a test can spend it with empty bodies:
+The login's rate limit counts every request before it reads the body, and only a successful login starts it over, so a test can spend it with empty bodies:
 
 ```rust
 use laravel::testing::prelude::*;

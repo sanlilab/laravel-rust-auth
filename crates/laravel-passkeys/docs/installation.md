@@ -173,7 +173,7 @@ The crate reads these environment variables into the `PasskeysConfig` section:
 | `PASSKEYS_RP_ID` | `relying_party_id` | The domain passkeys are bound to | The origin's host |
 | `PASSKEYS_ORIGIN` | `origin` | The one origin browsers may call from | `APP_URL` |
 | `PASSKEYS_RP_NAME` | `relying_party_name` | The name browsers show while asking for a passkey | `APP_NAME` |
-| `PASSKEYS_ATTEMPTS_PER_MINUTE` | `attempts_per_minute` | Passkey logins each client may attempt per minute | `10` |
+| `PASSKEYS_ATTEMPTS_PER_MINUTE` | `attempts_per_minute` | Passkey logins each client may attempt per minute. A successful login starts the count over | `10` |
 | `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` | `login_options_per_minute` | Passkey logins each client may start per minute, by asking for login options | `30` |
 | `PASSKEYS_REDIRECT` | `redirect` | Where the login response sends the browser | `/` |
 | `PASSKEYS_TWO_FACTOR_REDIRECT` | `two_factor_redirect` | Where users who still owe a two-factor code go, with the [`two-factor` feature](two-factor.md) | `/two-factor-challenge` |

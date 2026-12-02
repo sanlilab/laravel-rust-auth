@@ -3,6 +3,7 @@
 mod common;
 
 use laravel::rate_limit::TooManyAttempts;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_passkeys::PasskeyError;
 
@@ -237,6 +238,48 @@ async fn passkey_logins_are_throttled(app: Application) -> laravel::Result<()> {
     app.post("/passkeys/login")
         .json(json!({}))
         .await
+        .assert_too_many_requests();
+
+    Ok(())
+}
+
+fn two_attempts_a_minute() -> Application {
+    common::configure()
+        .with_env("PASSKEYS_ATTEMPTS_PER_MINUTE", "2")
+        .create()
+}
+
+/// Answers a ceremony the session did start, with a signature that doesn't verify.
+async fn log_in_with_a_bad_signature(browser: &mut Browser, app: &Application) -> laravel::Result<TestResponse> {
+    let (options, mut credential) = browser.sign_in(app).await?;
+    credential["response"]["signature"] = json!("AAAA");
+
+    Ok(app
+        .post("/passkeys/login")
+        .with_cookies_from(&options)
+        .json(json!({ "credential": credential }))
+        .await)
+}
+
+#[laravel::test(app = two_attempts_a_minute)]
+async fn a_successful_passkey_login_starts_the_count_over(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    log_in_with_a_bad_signature(&mut browser, &app)
+        .await?
+        .assert_unprocessable();
+
+    browser.log_in(&app).await?.assert_ok();
+
+    for _ in 0..2 {
+        log_in_with_a_bad_signature(&mut browser, &app)
+            .await?
+            .assert_unprocessable()
+            .assert_error_where(|error: &PasskeyError| matches!(error, PasskeyError::Rejected(_)));
+    }
+    log_in_with_a_bad_signature(&mut browser, &app)
+        .await?
         .assert_too_many_requests();
 
     Ok(())

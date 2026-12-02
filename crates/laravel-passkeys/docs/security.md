@@ -78,17 +78,16 @@ The two login routes are open to anyone, so each counts the client's requests, p
 
 | Route | Limit | Default | Counts |
 | --- | --- | --- | --- |
-| `POST /passkeys/login/options` | `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` | `30` | Every request |
-| `POST /passkeys/login` | `PASSKEYS_ATTEMPTS_PER_MINUTE` | `10` | Every request, successful logins included |
+| `POST /passkeys/login/options` | `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` | `30` | Every request. Nothing starts the count over |
+| `POST /passkeys/login` | `PASSKEYS_ATTEMPTS_PER_MINUTE` | `10` | Every request. A successful login starts the count over |
 
-- Nothing resets a count.
 - The framework counts with a token bucket: a client with a limit of ten can send ten requests at once, and then one more every six seconds.
 - A request over the limit gets a `429 Too Many Requests` with a `Retry-After` header and the framework's `TooManyAttempts` error. It stores no ceremony, reads no body, and verifies nothing.
 - The IP address is the one `request.ip()` returns. Behind a load balancer or a proxy, configure the framework's trusted proxies, as its `middleware.md` guide describes, or every client shares the proxy's address and one limit.
 
-The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A session keeps only its latest ceremony, as [Ceremonies](#ceremonies) explains, so only requests that start new sessions add to the count. A client with many addresses gets a limit for each. To cap passkey logins across all clients, add a global `Throttle` with `login_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows. The options limit is the higher one because every login starts with options, successful logins included, and a login page that offers passkeys in its autofill asks for options on every visit.
+The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A session keeps only its latest ceremony, as [Ceremonies](#ceremonies) explains, so only requests that start new sessions add to the count. A client with many addresses gets a limit for each. To cap passkey logins across all clients, add a global `Throttle` with `login_middleware`, as [Managing Passkeys](managing.md#middleware-for-the-routes) shows. The options limit is the higher one because every login starts with options, and a login page that offers passkeys in its autofill asks for options on every visit. Its count doesn't start over after a successful login, because a client with one working passkey could then store ceremonies without end.
 
-Guessing isn't what the login limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end.
+Guessing isn't what the login limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end. A successful login starts the client's count over, as a correct two-factor code does, so people who share an address, such as an office network, don't use up each other's attempts by logging in. A client with a working passkey can start its own count over the same way, but that only lets it fail more often: it still can't guess a signature.
 
 The four management routes need a logged-in user and have no limit of their own. Limit them with `management_middleware`.
 

@@ -81,14 +81,11 @@ pub(crate) async fn start(session: &Session, request: &Request) -> laravel::Resu
 }
 
 /// Verifies the browser's passkey against the session's ceremony, returning its owner and
-/// whether to remember them.
+/// whether to remember them. A verified passkey starts the client's attempts over.
 pub(crate) async fn verify<U: PasskeyUser>(session: &Session, request: &Request) -> laravel::Result<(U, bool)> {
     let per_minute = laravel::config().section::<PasskeysConfig>().attempts_per_minute;
-    rate_limit::attempt(
-        &format!("passkeys:login:{}", request.ip()),
-        Limit::per_minute(per_minute),
-    )
-    .await??;
+    let attempts = format!("passkeys:login:{}", request.ip());
+    rate_limit::attempt(&attempts, Limit::per_minute(per_minute)).await??;
 
     let body: PasskeyLogin = crate::body::read(request)?;
     let state: DiscoverableAuthentication = ceremony::finish(session, AUTHENTICATION).await?;
@@ -111,6 +108,7 @@ pub(crate) async fn verify<U: PasskeyUser>(session: &Session, request: &Request)
     let owner = owner_from_key(&stored.authenticatable_id).ok_or(PasskeyError::Rejected(None))?;
     let user = U::find_for_passkey(owner).await?.ok_or(PasskeyError::Rejected(None))?;
     stored.record_use(result.counter()).await?;
+    rate_limit::clear(&attempts).await?;
 
     Ok((user, body.remember))
 }

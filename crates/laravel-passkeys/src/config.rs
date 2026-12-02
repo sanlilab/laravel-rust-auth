@@ -28,7 +28,8 @@ pub struct PasskeysConfig {
     #[env("PASSKEYS_RP_NAME")]
     pub relying_party_name: Option<String>,
 
-    /// Passkey logins each client may attempt per minute.
+    /// Passkey logins each client may attempt per minute. A successful login starts the count
+    /// over.
     #[env("PASSKEYS_ATTEMPTS_PER_MINUTE", default = 10)]
     pub attempts_per_minute: u32,
 

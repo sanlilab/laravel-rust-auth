@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod body;
+mod ceremony;
 mod config;
 mod credential;
 mod error;

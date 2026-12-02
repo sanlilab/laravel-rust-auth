@@ -6,6 +6,7 @@ use laravel_two_factor::{self as two_factor, TwoFactorAuthenticatable};
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, RequestChallengeResponse};
 
+use crate::ceremony;
 use crate::config::PasskeysConfig;
 use crate::credential::{StoredPasskey, owner_from_key};
 use crate::error::PasskeyError;
@@ -44,7 +45,7 @@ pub async fn login_options(session: Session) -> laravel::Result<Json<RequestChal
         .0
         .start_discoverable_authentication()
         .map_err(|error| PasskeyError::Configuration(error.to_string()))?;
-    session.put(AUTHENTICATION, state);
+    ceremony::start(&session, AUTHENTICATION, &state).await?;
 
     Ok(Json(options))
 }
@@ -104,7 +105,7 @@ async fn verify<U: PasskeyUser>(session: &Session, request: &Request) -> laravel
     .await??;
 
     let body: PasskeyLogin = crate::body::read(request)?;
-    let state: DiscoverableAuthentication = session.pull(AUTHENTICATION).ok_or(PasskeyError::NoCeremony)?;
+    let state: DiscoverableAuthentication = ceremony::finish(session, AUTHENTICATION).await?;
     let relying_party = laravel::resolve::<RelyingParty>().await?;
 
     let (user_handle, credential_id) = relying_party

@@ -88,6 +88,12 @@ pub(crate) fn create() -> Application {
     configure().create()
 }
 
+/// Sessions in an encrypted cookie, the framework's default driver. An old cookie still holds
+/// what the session held when it was sent, so a client can send it again.
+pub(crate) fn with_cookie_sessions() -> Application {
+    configure().with_env("SESSION_DRIVER", "cookie").create()
+}
+
 pub(crate) fn with_two_factor() -> Application {
     base()
         .with_routing(|routing, _| {

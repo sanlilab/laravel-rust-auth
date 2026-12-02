@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{CreationChallengeResponse, PasskeyRegistration, RegisterPublicKeyCredential, Uuid};
 use webauthn_rs_proto::ResidentKeyRequirement;
 
-use crate::credential::{RegisteredPasskey, StoredPasskey};
+use crate::ceremony;
+use crate::credential::{RegisteredPasskey, StoredPasskey, owner_key};
 use crate::error::PasskeyError;
 use crate::relying_party::RelyingParty;
 use crate::user::PasskeyUser;
@@ -15,10 +16,19 @@ use crate::user::PasskeyUser;
 const REGISTRATION: &str = "passkeys.registration";
 const NAME_LIMIT: usize = 255;
 
+/// A registration waiting for the browser's answer, for the user who asked for its options.
 #[derive(Serialize, Deserialize)]
 struct PendingRegistration {
+    owner_type: String,
+    owner: String,
     user_handle: Uuid,
     state: PasskeyRegistration,
+}
+
+impl PendingRegistration {
+    fn belongs_to<U: PasskeyUser>(&self, user: &U) -> laravel::Result<bool> {
+        Ok(self.owner_type == U::PASSKEY_TYPE && self.owner == owner_key(user)?)
+    }
 }
 
 #[derive(Deserialize)]
@@ -64,7 +74,13 @@ pub async fn registration_options<U: PasskeyUser>(
     selection.resident_key = Some(ResidentKeyRequirement::Required);
     selection.require_resident_key = true;
 
-    session.put(REGISTRATION, PendingRegistration { user_handle, state });
+    let pending = PendingRegistration {
+        owner_type: U::PASSKEY_TYPE.to_owned(),
+        owner: owner_key(&user)?,
+        user_handle,
+        state,
+    };
+    ceremony::start(&session, REGISTRATION, &pending).await?;
 
     Ok(Json(options))
 }
@@ -74,7 +90,8 @@ pub async fn registration_options<U: PasskeyUser>(
 ///
 /// # Errors
 ///
-/// Fails with [`PasskeyError::NoCeremony`] without [`registration_options`] first, with
+/// Fails with [`PasskeyError::NoCeremony`] without [`registration_options`] for the same user
+/// first, with
 /// [`PasskeyError::Rejected`] when the credential doesn't verify, and with
 /// [`PasskeyError::AlreadyRegistered`] when the credential is already stored.
 pub async fn store<U: PasskeyUser>(
@@ -84,7 +101,10 @@ pub async fn store<U: PasskeyUser>(
 ) -> laravel::Result<Created<RegisteredPasskey>> {
     let body: NewPasskey = crate::body::read(&request)?;
     let name = passkey_name(body.name)?;
-    let pending: PendingRegistration = session.pull(REGISTRATION).ok_or(PasskeyError::NoCeremony)?;
+    let pending: PendingRegistration = ceremony::finish(&session, REGISTRATION).await?;
+    if !pending.belongs_to(&user)? {
+        return Err(PasskeyError::NoCeremony.into());
+    }
     let relying_party = laravel::resolve::<RelyingParty>().await?;
 
     let passkey = relying_party

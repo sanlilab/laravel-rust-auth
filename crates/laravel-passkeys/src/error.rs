@@ -10,7 +10,8 @@ pub enum PasskeyError {
     #[status(422)]
     Rejected(#[source] Option<Box<dyn std::error::Error + Send + Sync>>),
 
-    /// There's no ceremony waiting in the session, or it was already used. Ask for new options.
+    /// There's no ceremony waiting for this session and user: it was never started, was already
+    /// used, or expired. Ask for new options.
     #[error("there is no passkey ceremony in progress")]
     #[status(422)]
     NoCeremony,

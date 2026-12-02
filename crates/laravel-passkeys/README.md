@@ -90,8 +90,11 @@ Every handler is public (`laravel_passkeys::store`, `laravel_passkeys::login`, .
 register them yourself under other paths or middleware. `laravel_passkeys::passkeys(&user)` and
 `laravel_passkeys::delete(&user, id)` back a settings page of your own.
 
-Ceremony state lives in the session between the options request and the answer, and each challenge
-works once. Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`), and each passkey's
+Between the options request and the answer, a ceremony's state lives in the cache under a random ID
+that the session holds. Each ceremony works once, even when a client sends the same session cookie
+again, and expires with the browser's five-minute timeout. When more than one server runs the app,
+use a cache store they share (`CACHE_STORE=database` or `redis`); the `discard` store keeps nothing,
+so passkeys can't work with it. A registration belongs to the user who asked for its options. Logins are rate limited per client (`PASSKEYS_ATTEMPTS_PER_MINUTE`), and each passkey's
 signature counter is checked and updated, so a cloned authenticator is rejected.
 
 Logging in asks for no username, so the registration options require a discoverable passkey

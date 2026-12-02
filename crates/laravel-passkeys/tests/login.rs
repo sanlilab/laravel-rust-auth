@@ -80,10 +80,19 @@ async fn a_signature_for_another_challenge_is_rejected(app: Application) -> lara
 
 #[laravel::test(app = common::create)]
 async fn a_login_challenge_works_once(app: Application) -> laravel::Result<()> {
+    login_challenge_works_once(&app).await
+}
+
+#[laravel::test(app = common::with_cookie_sessions)]
+async fn a_login_challenge_works_once_even_when_the_cookie_is_sent_again(app: Application) -> laravel::Result<()> {
+    login_challenge_works_once(&app).await
+}
+
+async fn login_challenge_works_once(app: &Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
     let mut browser = Browser::new();
-    browser.register(&app, &user, "MacBook").await?.assert_created();
-    let (options, credential) = browser.sign_in(&app).await?;
+    browser.register(app, &user, "MacBook").await?.assert_created();
+    let (options, credential) = browser.sign_in(app).await?;
 
     let first = app
         .post("/passkeys/login")

@@ -72,6 +72,62 @@ async fn registering_needs_options_first(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test(app = common::create)]
+async fn a_registration_ceremony_works_once(app: Application) -> laravel::Result<()> {
+    registration_ceremony_works_once(&app).await
+}
+
+#[laravel::test(app = common::with_cookie_sessions)]
+async fn a_registration_ceremony_works_once_even_when_the_cookie_is_sent_again(
+    app: Application,
+) -> laravel::Result<()> {
+    registration_ceremony_works_once(&app).await
+}
+
+/// Deleting the passkey first keeps the duplicate check from stopping the second request, so
+/// only the ceremony can.
+async fn registration_ceremony_works_once(app: &Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let options = app.post("/passkeys/options").acting_as(&user).await;
+    let credential = Browser::new().create(&options.json())?;
+    let store = || {
+        app.post("/passkeys")
+            .acting_as(&user)
+            .with_cookies_from(&options)
+            .json(json!({ "name": "MacBook", "credential": credential }))
+    };
+
+    store().await.assert_created();
+    laravel::db::table("passkeys").delete().await?;
+
+    store()
+        .await
+        .assert_unprocessable()
+        .assert_error_where(|error: &PasskeyError| matches!(error, PasskeyError::NoCeremony));
+    app.assert_database_empty("passkeys").await;
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_registration_started_for_another_user_is_rejected(app: Application) -> laravel::Result<()> {
+    let taylor = user("taylor@laravel.com").await?;
+    let abigail = user("abigail@laravel.com").await?;
+    let options = app.post("/passkeys/options").acting_as(&taylor).await;
+    let credential = Browser::new().create(&options.json())?;
+
+    app.post("/passkeys")
+        .acting_as(&abigail)
+        .with_cookies_from(&options)
+        .json(json!({ "name": "MacBook", "credential": credential }))
+        .await
+        .assert_unprocessable()
+        .assert_error_where(|error: &PasskeyError| matches!(error, PasskeyError::NoCeremony));
+    app.assert_database_empty("passkeys").await;
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_tampered_registration_is_rejected(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
     let mut browser = Browser::new();

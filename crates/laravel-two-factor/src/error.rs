@@ -1,0 +1,34 @@
+use laravel::errors::Status;
+
+/// Why a two-factor operation can't go ahead.
+///
+/// Wrong codes aren't errors of this type: they fail validation on the `code` or
+/// `recovery_code` field, so forms show the message next to the field.
+#[derive(Debug, thiserror::Error, Status)]
+#[non_exhaustive]
+pub enum TwoFactorError {
+    /// The user already has confirmed two-factor authentication. Disable it first to start over.
+    #[error("two-factor authentication is already enabled")]
+    #[status(409)]
+    AlreadyEnabled,
+
+    /// The user hasn't started enabling two-factor authentication.
+    #[error("two-factor authentication is not enabled")]
+    #[status(409)]
+    NotEnabled,
+
+    /// The route needs a user with two-factor authentication enabled.
+    #[error("two-factor authentication is required")]
+    #[status(403)]
+    Required,
+
+    /// There's no login waiting for a two-factor challenge, or it has expired.
+    #[error("there is no pending two-factor login")]
+    #[status(401)]
+    NoPendingLogin,
+
+    /// The authenticator secret couldn't be built, such as when the account name contains `:`.
+    #[error("the authenticator secret could not be set up: {0}")]
+    #[status(500)]
+    Setup(String),
+}

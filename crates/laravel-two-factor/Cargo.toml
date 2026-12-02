@@ -1,0 +1,43 @@
+[package]
+name = "laravel-two-factor"
+description = "TOTP two-factor authentication with recovery codes for Laravel for Rust."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["laravel", "2fa", "totp", "authentication"]
+categories.workspace = true
+readme = "README.md"
+include = ["src/**", "database/**", "build.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[features]
+default = []
+## Builds the crate on its own with SQLite. An application doesn't need it.
+database-sqlite = ["laravel-rust/database-sqlite"]
+## Builds the crate on its own with PostgreSQL. An application doesn't need it.
+database-postgres = ["laravel-rust/database-postgres"]
+## Builds the crate on its own with MySQL and MariaDB. An application doesn't need it.
+database-mysql = ["laravel-rust/database-mysql"]
+
+[dependencies]
+laravel-rust = { workspace = true, features = ["database"] }
+hex.workspace = true
+qrcode.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+totp-rs.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+laravel-rust = { workspace = true, features = ["database-sqlite"] }
+totp-rs.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

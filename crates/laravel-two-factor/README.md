@@ -161,8 +161,10 @@ Rust names a route by its handler. It takes a `code` or a `recovery_code`, logs 
 redirects to `TWO_FACTOR_REDIRECT` (or answers `204` to JSON requests). The route is registered at
 the end of the statement, so you can give it middleware first, as in
 `route.two_factor_challenge::<User>().middleware(Throttle::per_minute(10))`. The page that shows the form is yours; `two_factor::has_pending_challenge(&session)`
-tells it whether a login is waiting. To redirect somewhere else, such as the intended page, write
-your own handler around `two_factor::pass_challenge`. Throttle your login route as the framework's
+tells it whether a login is waiting. A body with both a `code` and a `recovery_code`, or neither,
+fails validation without using one of the user's attempts. To redirect somewhere else, such as the
+intended page, write your own handler: read the answer with `ChallengeAnswer::from_request` and pass
+it to `two_factor::pass_challenge`. Throttle your login route as the framework's
 authentication guide shows; the challenge throttles answers itself.
 
 ## Requiring two-factor authentication

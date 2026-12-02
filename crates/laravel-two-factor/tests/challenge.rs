@@ -304,6 +304,53 @@ async fn middleware_given_to_the_challenge_route_runs(app: Application) {
 }
 
 #[laravel::test(app = common::create)]
+async fn an_answer_without_a_code_fails_validation_without_using_an_attempt(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let (user, setup) = user_with_two_factor("taylor@laravel.com").await?;
+    app.travel(30.seconds());
+    let login = log_in(&app, "taylor@laravel.com").await;
+
+    for _ in 0..6 {
+        app.post("/two-factor-challenge")
+            .with_cookies_from(&login)
+            .header("accept", "application/json")
+            .form([("code", "")])
+            .await
+            .assert_invalid(&["code", "recovery_code"]);
+    }
+
+    app.post("/two-factor-challenge")
+        .with_cookies_from(&login)
+        .form([("code", current_code(&setup)?.as_str())])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn an_answer_with_both_kinds_of_code_fails_validation(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let (_, setup) = user_with_two_factor("taylor@laravel.com").await?;
+    app.travel(30.seconds());
+    let login = log_in(&app, "taylor@laravel.com").await;
+
+    app.post("/two-factor-challenge")
+        .with_cookies_from(&login)
+        .header("accept", "application/json")
+        .form([
+            ("code", current_code(&setup)?.as_str()),
+            ("recovery_code", setup.recovery_codes()[0].as_str()),
+        ])
+        .await
+        .assert_invalid(&["code"])
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn the_challenge_needs_a_pending_login(app: Application) {
     app.post("/two-factor-challenge")
         .header("accept", "application/json")

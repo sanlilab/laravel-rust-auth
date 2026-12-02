@@ -6,28 +6,28 @@
 //! handler, so `laravel_two_factor::handlers::login` is the route Laravel calls `two-factor.login`.
 
 use laravel::auth::Auth;
-use laravel::http::{NoContent, Redirect, Response};
+use laravel::http::{NoContent, Redirect, Request, Response};
 use laravel::session::Session;
-use laravel::validation::ValidRequest;
 
 use crate::challenge::{ChallengeAnswer, pass_challenge};
 use crate::config::TwoFactorConfig;
 use crate::user::TwoFactorAuthenticatable;
 
 /// `POST /two-factor-challenge`: passes the challenge and redirects to `TWO_FACTOR_REDIRECT`,
-/// or answers `204 No Content` to JSON requests.
+/// or answers `204 No Content` to JSON requests. The body holds a `code` or a `recovery_code`.
 ///
 /// # Errors
 ///
-/// Fails as [`pass_challenge`] does.
+/// Fails as [`ChallengeAnswer::from_request`] and [`pass_challenge`] do.
 pub async fn login<U: TwoFactorAuthenticatable>(
     auth: Auth<U>,
     session: Session,
-    answer: ValidRequest<ChallengeAnswer>,
+    request: Request,
 ) -> laravel::Result<Response> {
+    let answer = ChallengeAnswer::from_request(&request).await?;
     pass_challenge(&auth, &session, &answer).await?;
 
-    if answer.request().expects_json() {
+    if request.expects_json() {
         return Ok(Response::new(NoContent));
     }
     let redirect = laravel::config().section::<TwoFactorConfig>().redirect.clone();

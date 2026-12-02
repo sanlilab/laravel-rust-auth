@@ -69,20 +69,28 @@ impl Credential {
         Ok(update!(unclaimed { last_used_step: step }).await? == 1)
     }
 
+    /// Replaces the credential's recovery codes in one transaction, so an interrupted request
+    /// never leaves the user without the codes they last saw.
     pub(crate) async fn replace_recovery_codes(&self, count: usize) -> laravel::Result<Vec<RecoveryCode>> {
-        StoredRecoveryCode::query()
-            .filter(StoredRecoveryCode::two_factor_credential_id.eq(self.id))
-            .delete()
-            .await?;
-
         let codes: Vec<RecoveryCode> = (0..count).map(|_| RecoveryCode::generate()).collect();
-        for code in &codes {
-            create!(StoredRecoveryCode {
-                two_factor_credential_id: self.id,
-                code: secret::hash(code.as_str()),
-            })
-            .await?;
-        }
+
+        laravel::db::transaction(async |_| {
+            StoredRecoveryCode::query()
+                .filter(StoredRecoveryCode::two_factor_credential_id.eq(self.id))
+                .delete()
+                .await?;
+
+            for code in &codes {
+                create!(StoredRecoveryCode {
+                    two_factor_credential_id: self.id,
+                    code: secret::hash(code.as_str()),
+                })
+                .await?;
+            }
+
+            Ok(())
+        })
+        .await?;
 
         Ok(codes)
     }

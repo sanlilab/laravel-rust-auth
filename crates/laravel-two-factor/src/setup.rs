@@ -91,8 +91,11 @@ pub async fn enable<U: TwoFactorAuthenticatable>(user: &U) -> laravel::Result<Se
         .to_url()
         .map_err(|error| TwoFactorError::Setup(error.to_string()))?;
 
-    let credential = Credential::start(user, secret.clone()).await?;
-    let recovery_codes = credential.replace_recovery_codes(recovery_code_count()).await?;
+    let recovery_codes = laravel::db::transaction(async |_| {
+        let credential = Credential::start(user, secret.clone()).await?;
+        credential.replace_recovery_codes(recovery_code_count()).await
+    })
+    .await?;
 
     Ok(Setup {
         qr_code: qr::svg(&url)?,

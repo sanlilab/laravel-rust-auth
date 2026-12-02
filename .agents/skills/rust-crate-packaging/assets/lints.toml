@@ -1,0 +1,50 @@
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unnameable_types = "warn"
+unused_lifetimes = "warn"
+redundant_lifetimes = "warn"
+redundant_imports = "warn"
+unused_qualifications = "warn"
+trivial_numeric_casts = "warn"
+ambiguous_negative_literals = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+# Duplicate transitive versions are decided by dependencies, not by this workspace.
+multiple_crate_versions = "allow"
+# `#[must_use]` is placed by hand on builders and on values whose drop is a bug.
+must_use_candidate = "allow"
+
+# A library does not panic on input, print, or ship leftovers.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
+# A silenced lint is checked and explained: `#[expect(lint, reason = "...")]`.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+# SemVer: whether a public enum can grow is decided on purpose.
+exhaustive_enums = "warn"
+
+# Async: futures stay `Send`, results are not dropped silently.
+future_not_send = "warn"
+let_underscore_must_use = "warn"
+
+clone_on_ref_ptr = "warn"
+if_then_some_else_none = "warn"
+map_err_ignore = "warn"
+renamed_function_params = "warn"
+str_to_string = "warn"
+too_long_first_doc_paragraph = "warn"
+unused_result_ok = "warn"
+use_self = "warn"

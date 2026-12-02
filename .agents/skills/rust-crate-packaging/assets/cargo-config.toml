@@ -1,0 +1,5 @@
+[registry]
+# Dependency cooldown: the resolver skips versions published less than two weeks ago
+# unless Cargo.lock already pins them. Cargo 1.100 and later enforce it. Cargo 1.99 prints
+# "ignoring `registry.global-min-publish-age`" and carries on, which is fine for the MSRV run.
+global-min-publish-age = "14 days"

@@ -1,0 +1,80 @@
+//! The test application: a `User` model with API tokens and a few routes.
+
+use laravel::auth::{Authenticatable, Authenticate, RememberToken};
+use laravel::foundation::ApplicationBuilder;
+use laravel::hash::PasswordHash;
+use laravel::model::{create, model};
+use laravel::testing::prelude::*;
+use laravel_api_tokens::{Abilities, AccessToken, ApiTokens, ApiTokensServiceProvider, HasApiTokens};
+
+#[model]
+#[derive(Authenticatable)]
+pub(crate) struct User {
+    pub id: i64,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+    #[default]
+    pub suspended: bool,
+}
+
+impl HasApiTokens for User {
+    async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+        Ok(Self::find(id).await?.filter(|user| !user.suspended))
+    }
+}
+
+pub(crate) async fn user(email: &str) -> laravel::Result<User> {
+    create!(User {
+        email,
+        password: "password"
+    })
+    .await
+}
+
+pub(crate) fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", "sqlite::memory:")
+        .with_providers(|providers| {
+            providers.add(ApiTokensServiceProvider::<User>::new());
+        })
+        .with_migrations(laravel::db::migrations!("tests/migrations"))
+        .with_auth(|auth, _| {
+            auth.session::<laravel::model::Users<User>>();
+        })
+        .with_routing(|routing, _| {
+            routing.api(|route| {
+                route.middleware(Authenticate::via::<ApiTokens<User>>()).group(|route| {
+                    route.get("/me", me);
+                    route
+                        .get("/servers", async || "servers")
+                        .middleware(Abilities::all(["servers:read"]));
+                    route
+                        .delete("/servers", async || "deleted")
+                        .middleware(Abilities::any(["servers:delete", "servers:admin"]));
+                });
+            });
+            routing.web(|route| {
+                route
+                    .get("/session-servers", async || "servers")
+                    .middleware((Authenticate, Abilities::all(["servers:read"])));
+            });
+        })
+        .refresh_database()
+}
+
+pub(crate) fn create() -> Application {
+    configure().create()
+}
+
+async fn me(Authenticated(user): Authenticated<User>) -> Json<serde_json::Value> {
+    let token = AccessToken::current();
+
+    Json(json!({
+        "email": user.email,
+        "token": token.map(|token| token.name),
+    }))
+}

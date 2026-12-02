@@ -1,0 +1,160 @@
+# laravel-api-tokens
+
+Hashed, scoped, expiring API tokens for [Laravel for Rust](https://github.com/laravel/rust-framework).
+
+Users create personal access tokens, one per device or integration. The plain-text token is shown
+once; the database keeps only its SHA-256 hash, compared in constant time. Each token carries a list
+of abilities, an optional expiry, and the time it was last used, and can be revoked at any time.
+
+## Installing
+
+```shell
+cargo add laravel-api-tokens
+laravel migrate
+```
+
+Implement `HasApiTokens` for your user model and register the provider in `src/app.rs`. The
+provider adds the `personal_access_tokens` migration, the `API_TOKENS_*` configuration, and the
+`ApiTokens` guard for your user type:
+
+```rust,no_run
+# mod app {
+# use laravel::auth::{Authenticatable, RememberToken};
+# use laravel::hash::PasswordHash;
+# use laravel::model::model;
+# #[model]
+# #[derive(Authenticatable)]
+# pub struct User {
+#     pub id: i64,
+#     pub email: String,
+#     #[serde(skip)]
+#     pub password: PasswordHash,
+#     #[serde(skip)]
+#     pub remember_token: Option<RememberToken>,
+# }
+use laravel_api_tokens::HasApiTokens;
+
+impl HasApiTokens for User {
+    async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> {
+        Self::find(id).await
+    }
+}
+# }
+# use app::User;
+use laravel::Application;
+use laravel_api_tokens::ApiTokensServiceProvider;
+
+Application::configure().with_providers(|providers| {
+    providers.add(ApiTokensServiceProvider::<User>::new());
+});
+```
+
+`find_token_owner` is where you keep users out, such as suspended accounts: return `None` and
+their tokens stop working.
+
+## Issuing tokens
+
+`create_token` takes a name and the abilities the token may perform (`*` allows everything).
+Hand the plain text to the user right away, because it can't be read again:
+
+```rust,no_run
+use laravel::time::ToSpan;
+use laravel_api_tokens::HasApiTokens;
+
+# async fn issue<U: HasApiTokens>(user: &U) -> laravel::Result<String> {
+let token = user
+    .create_token("deploy-bot", ["servers:read", "servers:deploy"])
+    .expires_in(30.days())
+    .await?;
+
+Ok(token.plain_text.as_str().to_owned())
+# }
+```
+
+List a user's tokens with `user.tokens()`, revoke one with `token.revoke()`, and revoke them all
+with `user.revoke_tokens()`.
+
+## Protecting routes
+
+`ApiTokens<User>` reads the `Authorization: Bearer` header. `Abilities` rejects tokens that lack
+an ability with a `403`, and requests that didn't authenticate with a token with a `401`:
+
+```rust,no_run
+# mod app {
+# use laravel::auth::{Authenticatable, RememberToken};
+# use laravel::hash::PasswordHash;
+# use laravel::model::model;
+# #[model]
+# #[derive(Authenticatable)]
+# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
+# impl laravel_api_tokens::HasApiTokens for User {
+#     async fn find_token_owner(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+# }
+# }
+# use app::User;
+use laravel::auth::{Authenticate, Authenticated};
+use laravel::prelude::*;
+use laravel_api_tokens::{Abilities, AccessToken, ApiTokens};
+
+pub fn routes(route: &mut Router) {
+    route.middleware(Authenticate::via::<ApiTokens<User>>()).group(|route| {
+        route.get("/servers", servers).middleware(Abilities::all(["servers:read"]));
+        route.post("/deploys", deploy).middleware(Abilities::any(["servers:deploy", "servers:admin"]));
+    });
+}
+
+async fn servers(Authenticated(user): Authenticated<User>) -> String {
+    format!("Servers of {}", user.email)
+}
+
+async fn deploy() -> laravel::Result<&'static str> {
+    let token = AccessToken::current().or_abort(401)?;
+    laravel::abort_if(token.cant("servers:deploy") && token.cant("servers:admin"), 403)?;
+
+    Ok("Deploying")
+}
+```
+
+A token authenticates its owner while it exists, hasn't expired, and belongs to the guard's user
+type (`HasApiTokens::TOKENABLE_TYPE`). Every use records `last_used_at`.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `API_TOKENS_EXPIRATION` | `0` | Minutes until a new token expires; `0` means tokens don't expire unless created with `expires_in` or `expires_at` |
+| `API_TOKENS_PREFIX` | empty | Text put before every new token, such as `acme_`, so secret scanners can spot leaked tokens |
+
+Override either in `src/app.rs` with `config.section_mut::<ApiTokensConfig>()`.
+
+## Cargo features
+
+An application needs none of these: its own `laravel-rust` database driver feature is enough. They
+exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database`
+feature unless a driver is enabled too.
+
+| Feature | Enables |
+| --- | --- |
+| `database-sqlite` | `laravel-rust/database-sqlite` |
+| `database-postgres` | `laravel-rust/database-postgres` |
+| `database-mysql` | `laravel-rust/database-mysql` |
+
+## Testing your routes
+
+`acting_as` logs a user in without a token, so routes behind `Abilities` answer `401`. Create a
+real token in the test and send it with `.token(..)` instead:
+
+```rust,no_run
+# use laravel::testing::prelude::*;
+# use laravel_api_tokens::HasApiTokens;
+# async fn test<U: HasApiTokens>(app: Application, user: U) -> laravel::Result<()> {
+let token = user.create_token("test", ["servers:read"]).await?;
+
+app.get("/api/servers").token(token.plain_text.as_str()).await.assert_ok();
+# Ok(())
+# }
+```
+
+## License
+
+MIT

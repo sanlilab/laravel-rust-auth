@@ -13,8 +13,10 @@ use crate::token::PersonalAccessToken;
 /// The [`RequestGuard`] that authenticates requests by the API token in their
 /// `Authorization: Bearer` header.
 ///
-/// [`ApiTokensServiceProvider`](crate::ApiTokensServiceProvider) registers it. Protect routes
-/// with [`Authenticate::via`](laravel::auth::Authenticate::via):
+/// The framework resolves a request guard from the service container, so register one for each
+/// user type that owns tokens, as [`ApiTokensServiceProvider`](crate::ApiTokensServiceProvider)
+/// shows: `app.instance(ApiTokens::<User>::new())` in `with_services`. Then protect routes with
+/// [`Authenticate::via`](laravel::auth::Authenticate::via):
 ///
 /// ```no_run
 /// # mod app {

@@ -1,17 +1,14 @@
-use std::fmt;
-use std::marker::PhantomData;
-
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 
-use crate::guard::ApiTokens;
-use crate::has_api_tokens::{HasApiTokens, default_expiry};
+use crate::has_api_tokens::default_expiry;
 
-/// Registers API tokens for users of type `U`: the configuration, the `personal_access_tokens`
-/// migration, and the [`ApiTokens`] guard.
+/// Registers API tokens: the `API_TOKENS_*` configuration and the `personal_access_tokens`
+/// migration.
 ///
-/// Booting fails when `API_TOKENS_EXPIRATION` is too large to give a token an expiry date.
+/// Every user type that owns tokens shares the table, so register the provider once and an
+/// [`ApiTokens`](crate::ApiTokens) guard for each user type:
 ///
 /// ```no_run
 /// # mod app {
@@ -28,41 +25,27 @@ use crate::has_api_tokens::{HasApiTokens, default_expiry};
 /// # }
 /// # use app::User;
 /// use laravel::Application;
-/// use laravel_api_tokens::ApiTokensServiceProvider;
+/// use laravel_api_tokens::{ApiTokens, ApiTokensServiceProvider};
 ///
-/// Application::configure().with_providers(|providers| {
-///     providers.add(ApiTokensServiceProvider::<User>::new());
-/// });
+/// Application::configure()
+///     .with_providers(|providers| {
+///         providers.add(ApiTokensServiceProvider);
+///     })
+///     .with_services(|app| {
+///         app.instance(ApiTokens::<User>::new());
+///     });
 /// ```
-pub struct ApiTokensServiceProvider<U>(PhantomData<fn() -> U>);
+///
+/// Booting fails when `API_TOKENS_EXPIRATION` is too large to give a token an expiry date.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ApiTokensServiceProvider;
 
-impl<U> ApiTokensServiceProvider<U> {
-    /// The provider for users of type `U`.
-    #[must_use]
-    pub fn new() -> Self {
-        Self(PhantomData)
-    }
-}
-
-impl<U> Default for ApiTokensServiceProvider<U> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<U> fmt::Debug for ApiTokensServiceProvider<U> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ApiTokensServiceProvider<{}>", std::any::type_name::<U>())
-    }
-}
-
-impl<U: HasApiTokens> ServiceProvider for ApiTokensServiceProvider<U> {
+impl ServiceProvider for ApiTokensServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
         config.discover(env!("CARGO_CRATE_NAME"), env);
     }
 
     fn register(&self, app: &mut Registrar) {
-        app.instance(ApiTokens::<U>::new());
         app.migrations().add(laravel::db::migrations!("database/migrations"));
     }
 

@@ -61,9 +61,10 @@ pub(crate) fn configure() -> ApplicationBuilder {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database_url())
         .with_providers(|providers| {
-            providers.add(ApiTokensServiceProvider::<User>::new());
+            providers.add(ApiTokensServiceProvider);
         })
         .with_services(|app| {
+            app.instance(ApiTokens::<User>::new());
             app.instance(ApiTokens::<Admin>::new());
         })
         .with_migrations(laravel::db::migrations!("tests/migrations"))

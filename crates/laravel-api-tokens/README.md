@@ -19,9 +19,10 @@ of abilities, an optional expiry, and the time it was last used, and can be revo
 cargo add laravel-api-tokens
 ```
 
-Implement `HasApiTokens` for your user model and register the provider in `src/app.rs`. The
-provider adds the `personal_access_tokens` migration, the `API_TOKENS_*` configuration, and the
-`ApiTokens` guard for your user type:
+Implement `HasApiTokens` for your user model, then register the provider and the `ApiTokens` guard
+for your user type in `src/app.rs`. The provider adds the `personal_access_tokens` migration and
+the `API_TOKENS_*` configuration. The framework resolves request guards from the service container,
+so the guard is a service:
 
 ```rust,no_run
 # mod app {
@@ -50,12 +51,20 @@ impl HasApiTokens for User {
 # }
 # use app::User;
 use laravel::Application;
-use laravel_api_tokens::ApiTokensServiceProvider;
+use laravel_api_tokens::{ApiTokens, ApiTokensServiceProvider};
 
-Application::configure().with_providers(|providers| {
-    providers.add(ApiTokensServiceProvider::<User>::new());
-});
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(ApiTokensServiceProvider);
+    })
+    .with_services(|app| {
+        app.instance(ApiTokens::<User>::new());
+    });
 ```
+
+Every user type that owns tokens shares the table. For a second type, such as `Admin`, implement
+`HasApiTokens` with its own `TOKENABLE_TYPE` and add `app.instance(ApiTokens::<Admin>::new())`; a
+guard accepts only tokens of its own type.
 
 Once the provider is registered, run its migrations to create the `personal_access_tokens` table:
 

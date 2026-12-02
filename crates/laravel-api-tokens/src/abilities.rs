@@ -34,6 +34,11 @@ pub struct AccessToken {
 impl AccessToken {
     /// The token that authenticated the current request, or `None` when the request didn't
     /// authenticate with an API token, such as one using the session.
+    ///
+    /// # Panics
+    ///
+    /// Panics outside the application, such as in a thread or task that the framework didn't
+    /// start, as [`laravel::context`] does.
     #[must_use]
     pub fn current() -> Option<Self> {
         laravel::context::get_hidden(CURRENT)
@@ -83,51 +88,62 @@ impl From<&PersonalAccessToken> for AccessToken {
 ///     route.get("/servers", async || "Servers").middleware(Abilities::any(["servers:read", "servers:admin"]));
 /// }
 /// ```
+///
+/// Both take at least one ability. An empty list would require nothing, so it doesn't compile:
+///
+/// ```compile_fail,E0080
+/// let nothing = laravel_api_tokens::Abilities::any::<&str, 0>([]);
+/// ```
 #[derive(Debug, Clone)]
 pub struct Abilities {
     abilities: Vec<String>,
-    every: bool,
+    requirement: Requirement,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Requirement {
+    Every,
+    Any,
 }
 
 impl Abilities {
     /// Requires the token to have every one of the abilities.
     #[must_use]
-    pub fn all<A: IntoIterator<Item: Into<String>>>(abilities: A) -> Self {
-        Self {
-            abilities: abilities.into_iter().map(Into::into).collect(),
-            every: true,
-        }
+    pub fn all<S: Into<String>, const N: usize>(abilities: [S; N]) -> Self {
+        Self::new(abilities, Requirement::Every)
     }
 
     /// Requires the token to have at least one of the abilities.
     #[must_use]
-    pub fn any<A: IntoIterator<Item: Into<String>>>(abilities: A) -> Self {
+    pub fn any<S: Into<String>, const N: usize>(abilities: [S; N]) -> Self {
+        Self::new(abilities, Requirement::Any)
+    }
+
+    fn new<S: Into<String>, const N: usize>(abilities: [S; N], requirement: Requirement) -> Self {
+        const { assert!(N > 0, "`Abilities` needs at least one ability") };
+
         Self {
             abilities: abilities.into_iter().map(Into::into).collect(),
-            every: false,
+            requirement,
         }
     }
 
-    fn check(&self, token: &AccessToken) -> Result<(), ApiTokenError> {
-        let missing = self.abilities.iter().find(|ability| token.cant(ability));
-        let allowed = if self.every {
-            missing.is_none()
-        } else {
-            self.abilities.iter().any(|ability| token.can(ability))
-        };
-        if allowed {
-            return Ok(());
+    /// The ability to name in the `403`, or `None` when the token may pass.
+    fn missing(&self, token: &AccessToken) -> Option<&String> {
+        match self.requirement {
+            Requirement::Every => self.abilities.iter().find(|ability| token.cant(ability)),
+            Requirement::Any if self.abilities.iter().any(|ability| token.can(ability)) => None,
+            Requirement::Any => self.abilities.first(),
         }
-
-        let ability = missing.or(self.abilities.first()).cloned().unwrap_or_default();
-        Err(ApiTokenError::MissingAbility(ability))
     }
 }
 
 impl Middleware for Abilities {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let token = AccessToken::current().ok_or(ApiTokenError::NoToken)?;
-        self.check(&token)?;
+        if let Some(ability) = self.missing(&token) {
+            return Err(ApiTokenError::MissingAbility(ability.clone()).into());
+        }
 
         Ok(next.run(request).await)
     }

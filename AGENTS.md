@@ -41,6 +41,7 @@ The Rust skills are maintained in one place and synced here. Do not edit them in
 - Secrets: compare in constant time (`subtle`), store only hashes of tokens and recovery codes, zeroize secrets in memory where practical, rate-limit every verification endpoint, never log a secret.
 - Errors map into `laravel::Error` at the framework boundary.
 - Comments only for a non-obvious *why*.
+- Each crate ships its guides in `docs/` and an agent skill in `skills/<crate>/`, both listed in its `include`. A change to a public item, a limit, an error, a route, or a variable changes the guide that documents it in the same commit. `lib.rs` includes every guide under `cfg(doctest)`, so the guides' Rust blocks must compile; tag other blocks `shell`, `json`, `ts`, or `html`.
 
 ## Tests
 

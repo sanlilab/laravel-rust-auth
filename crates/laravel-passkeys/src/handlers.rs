@@ -1,17 +1,60 @@
-//! Thin handlers over the crate's functions, serving the JSON that `@sanlilab/laravel-passkeys`
-//! sends and expects.
+//! Optional thin handlers over the crate's functions, answering in JSON.
 //!
-//! Each one reads the request, calls the function named in its docs, and answers. Register them
-//! yourself, under the paths you choose, or write your own handlers around the same functions.
-//! [`PasskeyRoutes`](crate::PasskeyRoutes) registers them under `/passkeys`. `route:list` names
-//! each route by its handler, and `route!(laravel_passkeys::handlers::index::<User>)` links to one.
+//! The crate registers no routes. Serve these handlers at the paths you choose, in your `web`
+//! routes, because a ceremony keeps its ID in the session. Each one reads the request, calls one
+//! function, and answers in the JSON the guides describe, which `@sanlilab/laravel-passkeys` or
+//! any other WebAuthn client speaks. To do work of your own around a ceremony, write the handler
+//! around the function instead.
+//!
+//! Wrap the four handlers that manage the logged-in user's passkeys in `Authenticate`, and limit
+//! the two login handlers with a `Throttle` across all clients if you want one. The paths here are
+//! the application's:
+//!
+//! ```no_run
+//! # mod app {
+//! # use laravel::auth::{Authenticatable, RememberToken};
+//! # use laravel::hash::PasswordHash;
+//! # use laravel::model::model;
+//! # #[model]
+//! # #[derive(Authenticatable)]
+//! # pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
+//! # impl laravel_passkeys::PasskeyUser for User {
+//! #     const PASSKEY_TYPE: &'static str = "user";
+//! #     fn passkey_username(&self) -> String { self.email.clone() }
+//! #     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+//! # }
+//! # }
+//! # use app::User;
+//! use laravel::auth::Authenticate;
+//! use laravel::http::middleware::Throttle;
+//! use laravel::prelude::*;
+//! use laravel_passkeys::handlers;
+//!
+//! pub fn routes(route: &mut Router) {
+//!     route.middleware(Authenticate).group(|route| {
+//!         route.post("/user/passkeys/options", handlers::options::<User>);
+//!         route.post("/user/passkeys", handlers::store::<User>);
+//!         route.get("/user/passkeys", handlers::index::<User>);
+//!         route.delete("/user/passkeys/{passkey}", handlers::destroy::<User>);
+//!     });
+//!     route
+//!         .middleware(Throttle::per_minute(600).bucket("passkey-login").global())
+//!         .group(|route| {
+//!             route.post("/login/passkey/options", handlers::login_options);
+//!             route.post("/login/passkey", handlers::login::<User>);
+//!         });
+//! }
+//! ```
+//!
+//! The management handlers take the user from `Authenticated`, so a guest gets the framework's
+//! unauthenticated response even on a route without `Authenticate`, and nothing runs for them.
+//! `route:list` names each route by its handler, and
+//! `route!(laravel_passkeys::handlers::index::<User>)` links to one.
 
 use laravel::auth::{Auth, Authenticated};
 use laravel::http::{Created, Json, NoContent, Request};
 use laravel::routing::Params;
 use laravel::session::Session;
-#[cfg(feature = "two-factor")]
-use laravel_two_factor::{self as two_factor, TwoFactorAuthenticatable};
 
 use crate::credential::RegisteredPasskey;
 use crate::login::{LoginCredential, LoginOptions, LoginResponse};
@@ -119,9 +162,9 @@ pub async fn login_options(session: Session, request: Request) -> laravel::Resul
 /// Verifies the browser's passkey with [`verify_login`](crate::verify_login) and logs its owner
 /// in. The body is `{ "credential": ..., "remember": false }`, and `remember` may be left out.
 ///
-/// A passkey proves both possession of a device and the user's presence or biometrics, so this
-/// login skips the two-factor challenge. Use `login_with_two_factor`, with the `two-factor`
-/// feature, to ask for it anyway.
+/// A passkey proves both possession of a device and the user's biometric or PIN, so this login
+/// skips any two-factor challenge. To ask for a code anyway, write the login handler around
+/// [`verify_login`](crate::verify_login) yourself.
 ///
 /// # Errors
 ///
@@ -137,31 +180,5 @@ pub async fn login<U: PasskeyUser>(
 
     auth.login(&user).remember(body.remember).await?;
 
-    Ok(Json(LoginResponse::new(false)))
-}
-
-/// Like [`login`], but users with two-factor authentication enabled get a pending challenge
-/// instead of a session.
-///
-/// # Errors
-///
-/// Fails as [`login`] does.
-#[cfg(feature = "two-factor")]
-#[cfg_attr(docsrs, doc(cfg(feature = "two-factor")))]
-pub async fn login_with_two_factor<U: PasskeyUser + TwoFactorAuthenticatable>(
-    auth: Auth<U>,
-    session: Session,
-    request: Request,
-) -> laravel::Result<Json<LoginResponse>> {
-    let body: PasskeyLogin = request.validate().await?;
-    let user = crate::verify_login::<U>(&session, &request, &body.credential).await?;
-
-    if two_factor::is_enabled(&user).await? {
-        two_factor::challenge(&user).remember(body.remember).start(&session)?;
-        return Ok(Json(LoginResponse::new(true)));
-    }
-
-    auth.login(&user).remember(body.remember).await?;
-
-    Ok(Json(LoginResponse::new(false)))
+    Ok(Json(LoginResponse::logged_in()))
 }

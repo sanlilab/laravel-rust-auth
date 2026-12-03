@@ -2,25 +2,19 @@
 
 - [Introduction](#introduction)
 - [Asking for the code after a passkey](#asking-for-the-code-after-a-passkey)
-- [What changes](#what-changes)
+- [What the user sees](#what-the-user-sees)
 
 <a name="introduction"></a>
 ## Introduction
 
-A passkey is already two factors: something the user has, the device that holds the private key, and something they are or know, the biometric or PIN that the authenticator checks. The server requires that check through WebAuthn's user verification. So by default, a passkey login skips the [`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, even for users who turned on an authenticator app for their password logins.
+A passkey is already two factors: something the user has, the device that holds the private key, and something they are or know, the biometric or PIN that the authenticator checks. The server requires that check through WebAuthn's user verification. So `handlers::login` skips the [`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, even for users who turned on an authenticator app for their password logins.
 
-An application that wants the code after every login can ask for it after a passkey too.
+An application that wants the code after every login asks for it after a passkey too, in its own login handler. `verify_login` returns the passkey's owner without logging them in, so the handler composes the two crates: verify the passkey, then start a challenge or log the user in. This crate doesn't depend on `laravel-two-factor`, and has no feature for it.
 
 <a name="asking-for-the-code-after-a-passkey"></a>
 ## Asking for the code after a passkey
 
-Turn on the crate's `two-factor` feature:
-
-```shell
-cargo add laravel-passkeys --features two-factor
-```
-
-Your user type implements `TwoFactorAuthenticatable` from `laravel-two-factor` as well as `PasskeyUser`, and you register `TwoFactorServiceProvider` as that crate's guides describe. Then register the passkey routes with `passkeys_with_two_factor` instead of `passkeys`, next to the two-factor challenge route:
+Your user type implements `TwoFactorAuthenticatable` from `laravel-two-factor` as well as `PasskeyUser`, and you register `TwoFactorServiceProvider` and your challenge route as that crate's guides describe. Then serve the passkey login with a handler of your own:
 
 ```rust
 # mod app {
@@ -35,7 +29,6 @@ Your user type implements `TwoFactorAuthenticatable` from `laravel-two-factor` a
 #     fn passkey_username(&self) -> String { self.email.clone() }
 #     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
 # }
-# #[cfg(feature = "two-factor")]
 # impl laravel_two_factor::TwoFactorAuthenticatable for User {
 #     const TWO_FACTOR_TYPE: &'static str = "user";
 #     fn two_factor_account(&self) -> String { self.email.clone() }
@@ -43,31 +36,59 @@ Your user type implements `TwoFactorAuthenticatable` from `laravel-two-factor` a
 # }
 # }
 # use app::User;
+use laravel::auth::Auth;
 use laravel::prelude::*;
-use laravel_passkeys::PasskeyRoutes;
-# #[cfg(feature = "two-factor")]
-use laravel_two_factor::handlers;
+use laravel::validation::ValidRequest;
+use laravel_passkeys::{LoginCredential, LoginResponse};
+use laravel_two_factor as two_factor;
 
-# #[cfg(feature = "two-factor")]
+#[laravel::input]
+#[validate(anyone)]
+pub struct PasskeyLogin {
+    credential: LoginCredential,
+    #[serde(default)]
+    remember: bool,
+}
+
+pub async fn passkey_login(
+    auth: Auth<User>,
+    session: Session,
+    login: ValidRequest<PasskeyLogin>,
+) -> laravel::Result<Json<LoginResponse>> {
+    let user: User = laravel_passkeys::verify_login(&session, login.request(), &login.credential).await?;
+
+    if two_factor::is_enabled(&user).await? {
+        two_factor::challenge(&user).remember(login.remember).start(&session)?;
+
+        return Ok(Json(LoginResponse::two_factor_challenge()));
+    }
+    auth.login(&user).remember(login.remember).await?;
+
+    Ok(Json(LoginResponse::logged_in()))
+}
+
 pub fn routes(route: &mut Router) {
-    route.passkeys_with_two_factor::<User>();
-    route.post("/two-factor-challenge", handlers::login::<User>);
+    route.post("/login/passkey/options", laravel_passkeys::handlers::login_options);
+    route.post("/login/passkey", passkey_login);
+    route.post("/two-factor-challenge", two_factor::handlers::login::<User>);
 }
 ```
 
-`passkeys_with_two_factor` registers the same six routes, with `handlers::login_with_two_factor` behind `POST /passkeys/login`. It takes the same middleware as `passkeys`.
+The handler takes the body the crate's own login handler takes, and answers the same `LoginResponse`, so the browser side doesn't change. The paths are your application's.
 
-<a name="what-changes"></a>
-## What changes
+<a name="what-the-user-sees"></a>
+## What the user sees
 
-The passkey login verifies the passkey exactly as before. Then, for a user who has confirmed two-factor authentication, it starts the two-factor challenge instead of logging them in, and answers:
+The passkey is verified exactly as for any login. Then, for a user who has confirmed two-factor authentication, the handler starts the challenge instead of logging them in, and answers:
 
 ```json
-{ "redirect": "/two-factor-challenge", "two_factor": true }
+{ "two_factor": true }
 ```
 
-`redirect` is `PASSKEYS_TWO_FACTOR_REDIRECT`, `/two-factor-challenge` by default: point it at your challenge page. The user is still a guest. The session holds the pending login, with the passkey login's `remember` choice, and the challenge route logs the user in once they enter a code or a recovery code, under `laravel-two-factor`'s limits. Starting the challenge regenerates the session ID.
+The user is still a guest. The session holds the pending login, with the passkey login's `remember` choice, and your challenge route logs the user in once they enter a code or a recovery code, under `laravel-two-factor`'s limits. Starting the challenge regenerates the session ID. The browser code sends the user to your challenge page when `two_factor` is `true`, and on to your application otherwise:
 
-A user without two-factor authentication logs straight in, and the response is `{ "redirect": "/", "two_factor": false }`, as without the feature. The browser package's `loginWithPasskey` resolves to the response either way, so following `redirect` covers both.
+```ts
+window.location.assign(two_factor ? "/two-factor-challenge" : "/dashboard");
+```
 
-Turning the feature on changes nothing until you register `passkeys_with_two_factor`. The routes from `passkeys` keep skipping the challenge, so you can offer both, such as for different user types.
+A user without two-factor authentication logs straight in, and the answer is `{ "two_factor": false }`. Different user types may log in through different handlers, so one can skip the challenge while another asks for it.

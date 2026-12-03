@@ -1,37 +1,35 @@
 /**
- * Browser helpers for the routes `laravel-passkeys` registers with `route.passkeys::<User>()`.
+ * Browser helpers for `laravel-passkeys`, the Rust crate. Optional: any WebAuthn client that speaks
+ * the crate's JSON works with it.
  *
- * They fetch options from your server, run the browser's WebAuthn ceremony, and send the
+ * Each helper asks your server for options, runs the browser's WebAuthn ceremony, and posts the
  * result back, converting between WebAuthn's binary fields and the base64url JSON the server
- * speaks.
+ * speaks. The crate provides no routes, so every helper takes the URLs of your own routes.
  */
 
 /** Options shared by every helper. */
-export interface PasskeyOptions {
-  /** The path the passkey routes live under. Defaults to `/passkeys`. */
-  prefix?: string;
+export interface PasskeyRequestOptions {
   /** Extra headers for every request, such as a CSRF token your app sends its own way. */
   headers?: Record<string, string>;
 }
 
-/** A passkey the server stored, as `POST /passkeys` answers. */
-export interface RegisteredPasskey {
-  id: number;
-  name: string;
-  created_at: string;
-  last_used_at: string | null;
+/** What {@link registerPasskey} takes. */
+export interface RegisterOptions extends PasskeyRequestOptions {
+  /** The URL of your route that answers with registration options, such as `handlers::options`. */
+  optionsUrl: string;
+  /** The URL of your route that stores the new passkey, such as `handlers::store`. */
+  url: string;
+  /** What the user calls the passkey. The server names it `Passkey` when it's left out. */
+  name?: string;
 }
 
-/** Where to go after a passkey login, as `POST /passkeys/login` answers. */
-export interface LoginResponse {
-  redirect: string;
-  /** Whether the user still owes a two-factor code at `redirect`. */
-  two_factor: boolean;
-}
-
-/** Options for {@link loginWithPasskey}. */
-export interface LoginOptions extends PasskeyOptions {
-  /** Remember the user with a cookie after they log in. */
+/** What {@link loginWithPasskey} takes. */
+export interface LoginOptions extends PasskeyRequestOptions {
+  /** The URL of your route that answers with login options, such as `handlers::login_options`. */
+  optionsUrl: string;
+  /** The URL of your route that verifies the passkey, such as `handlers::login`. */
+  url: string;
+  /** Remember the user with a cookie after they log in. Defaults to `false`. */
   remember?: boolean;
   /**
    * Offer passkeys in the browser's autofill instead of a dialog. The page needs an input with
@@ -40,6 +38,20 @@ export interface LoginOptions extends PasskeyOptions {
   autofill?: boolean;
   /** Cancels a pending ceremony, such as an autofill request when the user picks a password. */
   signal?: AbortSignal;
+}
+
+/** A passkey the server stored, as `handlers::store` answers. */
+export interface RegisteredPasskey {
+  id: number;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+/** The answer to a passkey login, as `handlers::login` answers. */
+export interface LoginResponse {
+  /** Whether the passkey verified but the user still owes a two-factor code, so nobody is logged in yet. */
+  two_factor: boolean;
 }
 
 /**
@@ -72,15 +84,19 @@ export async function browserSupportsAutofill(): Promise<boolean> {
 }
 
 /**
- * Registers a passkey for the logged-in user.
+ * Registers a passkey for the logged-in user, and returns it as the server stored it.
  *
  * ```ts
- * const passkey = await registerPasskey("MacBook");
+ * const passkey = await registerPasskey({
+ *   optionsUrl: "/user/passkeys/options",
+ *   url: "/user/passkeys",
+ *   name: "MacBook",
+ * });
  * ```
  */
-export async function registerPasskey(name?: string, options: PasskeyOptions = {}): Promise<RegisteredPasskey> {
-  const prefix = options.prefix ?? "/passkeys";
-  const { publicKey } = await send<{ publicKey: JsonCreationOptions }>(`${prefix}/options`, undefined, options);
+export async function registerPasskey(options: RegisterOptions): Promise<RegisteredPasskey> {
+  const { optionsUrl, url } = urls("registerPasskey", options);
+  const { publicKey } = await send<{ publicKey: JsonCreationOptions }>(optionsUrl, undefined, options);
 
   const credential = await navigator.credentials.create({
     publicKey: {
@@ -91,20 +107,29 @@ export async function registerPasskey(name?: string, options: PasskeyOptions = {
     },
   });
 
-  return send<RegisteredPasskey>(prefix, { name, credential: registrationToJson(asPublicKey(credential)) }, options);
+  return send<RegisteredPasskey>(
+    url,
+    { name: options.name, credential: registrationToJson(asPublicKey(credential)) },
+    options,
+  );
 }
 
 /**
- * Logs in with any passkey the user has for this site, then returns where to go next.
+ * Logs in with any passkey the user has for this site, and returns the server's answer. Where to go
+ * next is yours to pick, since only your application knows its URLs.
  *
  * ```ts
- * const { redirect } = await loginWithPasskey({ remember: true });
- * window.location.assign(redirect);
+ * const { two_factor } = await loginWithPasskey({
+ *   optionsUrl: "/login/passkey/options",
+ *   url: "/login/passkey",
+ *   remember: true,
+ * });
+ * window.location.assign(two_factor ? "/two-factor-challenge" : "/dashboard");
  * ```
  */
-export async function loginWithPasskey(options: LoginOptions = {}): Promise<LoginResponse> {
-  const prefix = options.prefix ?? "/passkeys";
-  const { publicKey } = await send<{ publicKey: JsonRequestOptions }>(`${prefix}/login/options`, undefined, options);
+export async function loginWithPasskey(options: LoginOptions): Promise<LoginResponse> {
+  const { optionsUrl, url } = urls("loginWithPasskey", options);
+  const { publicKey } = await send<{ publicKey: JsonRequestOptions }>(optionsUrl, undefined, options);
 
   const request: CredentialRequestOptions = {
     publicKey: {
@@ -123,10 +148,23 @@ export async function loginWithPasskey(options: LoginOptions = {}): Promise<Logi
   const credential = await navigator.credentials.get(request);
 
   return send<LoginResponse>(
-    `${prefix}/login`,
+    url,
     { credential: assertionToJson(asPublicKey(credential)), remember: options.remember ?? false },
     options,
   );
+}
+
+/** The two URLs a helper calls, checked for callers without TypeScript. */
+function urls(helper: string, options: { optionsUrl?: unknown; url?: unknown } | undefined) {
+  const describe = { optionsUrl: "your route that answers with options", url: "your route that takes the passkey" };
+  for (const field of ["optionsUrl", "url"] as const) {
+    const value = options?.[field];
+    if (typeof value !== "string" || value === "") {
+      throw new TypeError(`${helper} needs \`${field}\`, the URL of ${describe[field]}. The package has no default URLs.`);
+    }
+  }
+
+  return { optionsUrl: options?.optionsUrl as string, url: options?.url as string };
 }
 
 interface JsonDescriptor {
@@ -146,7 +184,7 @@ type JsonRequestOptions = Omit<PublicKeyCredentialRequestOptions, "challenge" | 
   allowCredentials?: JsonDescriptor[];
 };
 
-async function send<T>(url: string, body: unknown, options: PasskeyOptions): Promise<T> {
+async function send<T>(url: string, body: unknown, options: PasskeyRequestOptions): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     credentials: "same-origin",

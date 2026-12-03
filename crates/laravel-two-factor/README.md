@@ -126,7 +126,7 @@ The guides cover every option, error, and limit. They ship inside the crate, in 
 - [Recovery Codes](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/recovery-codes.md): what they are, how they're stored, using, counting, and regenerating them.
 - [Testing](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/testing.md): generating codes in tests, the challenge, recovery codes, and throttling.
 
-Passkeys from [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys) skip this challenge by default; its `two-factor` feature asks for the code after a passkey too.
+Passkeys from [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys) skip this challenge with that crate's login handler. A passkey login handler of your own can ask for the code too, with `laravel_passkeys::verify_login`, `two_factor::is_enabled` and `two_factor::challenge`.
 
 ## Agent skill
 

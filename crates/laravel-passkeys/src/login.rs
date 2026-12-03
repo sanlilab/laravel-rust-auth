@@ -34,32 +34,30 @@ pub struct LoginOptions(RequestChallengeResponse);
 #[serde(transparent)]
 pub struct LoginCredential(PublicKeyCredential);
 
-/// Where the browser goes after a passkey login.
+/// The answer to a passkey login, `{ "two_factor": false }`, from which the browser picks where to
+/// go next.
+///
+/// [`handlers::login`](crate::handlers::login) answers with it. A login handler of your own that
+/// may start a two-factor challenge answers with [`two_factor_challenge`](Self::two_factor_challenge)
+/// in that case, so the browser knows to show the challenge page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[non_exhaustive]
 pub struct LoginResponse {
-    /// The URL to visit next.
-    pub redirect: String,
-    /// Whether the user still owes a two-factor code at `redirect`.
+    /// Whether the passkey verified but the user still owes a two-factor code, so nobody is
+    /// logged in yet.
     pub two_factor: bool,
 }
 
 impl LoginResponse {
-    /// Sends the browser to `PASSKEYS_REDIRECT`, or to `PASSKEYS_TWO_FACTOR_REDIRECT` when the
-    /// user still owes a two-factor code.
-    pub(crate) fn new(two_factor: bool) -> Self {
-        let config = laravel::config();
-        let passkeys = config.section::<PasskeysConfig>();
-        let redirect = if two_factor {
-            &passkeys.two_factor_redirect
-        } else {
-            &passkeys.redirect
-        };
+    /// The passkey's owner is logged in.
+    pub const fn logged_in() -> Self {
+        Self { two_factor: false }
+    }
 
-        Self {
-            redirect: redirect.clone(),
-            two_factor,
-        }
+    /// The passkey verified, and the user must pass a two-factor challenge before they're logged
+    /// in.
+    pub const fn two_factor_challenge() -> Self {
+        Self { two_factor: true }
     }
 }
 

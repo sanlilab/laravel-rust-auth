@@ -1,59 +1,115 @@
-//! Middleware an application adds to the passkey routes.
+//! The crate's handlers at paths the application chooses, and what they do without the
+//! middleware an application should give them.
 
 #[expect(
     dead_code,
-    reason = "route tests don't run ceremonies, so they leave the browser helpers unused"
+    reason = "these tests build their own applications, so the default one stays unused"
 )]
 mod common;
 
-use laravel::http::middleware::Throttle;
 use laravel::testing::prelude::*;
-use laravel_passkeys::PasskeyRoutes;
+use laravel_passkeys::{self as passkeys, handlers};
 
-use common::{User, user};
+use common::{Browser, PATHS, Paths, User, user};
 
-fn throttled() -> Application {
+const GIRIS: Paths = Paths {
+    registration_options: "/hesap/passkey/secenekler",
+    passkeys: "/hesap/passkey",
+    passkey: "/hesap/passkey/{passkey}",
+    login_options: "/giris/passkey/secenekler",
+    login: "/giris/passkey",
+};
+
+fn at_the_applications_paths() -> Application {
     common::base()
         .with_routing(|routing, _| {
+            routing.web(|route| common::passkey_routes(route, GIRIS));
+        })
+        .create()
+}
+
+/// The handlers that manage passkeys, registered without `Authenticate`.
+fn without_authenticate() -> Application {
+    common::base()
+        .with_env("CACHE_STORE", "database")
+        .with_routing(|routing, _| {
             routing.web(|route| {
-                route
-                    .passkeys::<User>()
-                    .management_middleware(Throttle::per_minute(1).bucket("manage"))
-                    .login_middleware(Throttle::per_minute(2).bucket("login"));
+                route.post(PATHS.registration_options, handlers::options::<User>);
+                route.post(PATHS.passkeys, handlers::store::<User>);
+                route.get(PATHS.passkeys, handlers::index::<User>);
+                route.delete(PATHS.passkey, handlers::destroy::<User>);
             });
         })
         .create()
 }
 
-#[laravel::test(app = throttled)]
-async fn management_middleware_runs_on_the_routes_that_manage_passkeys(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = at_the_applications_paths)]
+async fn the_handlers_serve_the_paths_the_application_chooses(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::at(GIRIS);
 
-    app.get("/passkeys").acting_as(&user).await.assert_ok();
-    app.get("/passkeys").acting_as(&user).await.assert_too_many_requests();
-    app.post("/passkeys/login/options")
-        .header("accept", "application/json")
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    app.get(GIRIS.passkeys)
+        .acting_as(&user)
         .await
-        .assert_ok();
+        .assert_ok()
+        .assert_json(json!([{ "name": "MacBook" }]));
+    let response = browser.log_in(&app).await?;
+    response.assert_ok().assert_authenticated_as(&user);
+    assert_eq!(response.json(), json!({ "two_factor": false }));
+
+    let passkey = &passkeys::passkeys(&user).await?[0];
+    app.delete(format!("/hesap/passkey/{}", passkey.id))
+        .acting_as(&user)
+        .await
+        .assert_no_content();
+    app.assert_database_empty("passkeys").await;
 
     Ok(())
 }
 
-#[laravel::test(app = throttled)]
-async fn login_middleware_runs_only_on_the_login_routes(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = at_the_applications_paths)]
+async fn nothing_is_served_where_the_application_registered_nothing(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
 
-    for _ in 0..2 {
-        app.post("/passkeys/login/options")
-            .header("accept", "application/json")
-            .await
-            .assert_ok();
-    }
-    app.post("/passkeys/login/options")
+    app.post("/passkeys/options").acting_as(&user).await.assert_not_found();
+    app.post("/passkeys/login/options").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test(app = without_authenticate)]
+async fn handlers_that_manage_passkeys_refuse_guests_without_authenticate(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    let passkey = &passkeys::passkeys(&user).await?[0];
+    let options = app.post(PATHS.registration_options).acting_as(&user).await;
+    let credential = Browser::new().create(&options.json())?;
+    let entries = common::cache_entries().await?;
+
+    app.post(PATHS.registration_options)
         .header("accept", "application/json")
         .await
-        .assert_too_many_requests();
-    app.get("/passkeys").acting_as(&user).await.assert_ok();
+        .assert_unauthorized();
+    app.post(PATHS.passkeys)
+        .with_cookies_from(&options)
+        .json(json!({ "name": "Stolen", "credential": credential }))
+        .await
+        .assert_unauthorized();
+    app.get(PATHS.passkeys)
+        .header("accept", "application/json")
+        .await
+        .assert_unauthorized();
+    app.delete(format!("/passkeys/{}", passkey.id))
+        .header("accept", "application/json")
+        .await
+        .assert_unauthorized();
+
+    assert_eq!(common::cache_entries().await?, entries, "a guest started no ceremony");
+    let stored = passkeys::passkeys(&user).await?;
+    assert_eq!(stored.len(), 1, "a guest stored and deleted nothing");
+    assert_eq!(stored[0].name, "MacBook");
 
     Ok(())
 }

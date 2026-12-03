@@ -4,18 +4,18 @@
 - [Listing passkeys](#listing-passkeys)
 - [Deleting a passkey](#deleting-a-passkey)
 - [A settings page of your own](#a-settings-page-of-your-own)
-- [Middleware for the routes](#middleware-for-the-routes)
-- [Registering the handlers yourself](#registering-the-handlers-yourself)
+- [The handlers](#the-handlers)
+- [Middleware for your routes](#middleware-for-your-routes)
 
 <a name="introduction"></a>
 ## Introduction
 
-A settings page lists the user's passkeys, with when each was registered and last used, and lets the user delete the ones they no longer have. The routes `route.passkeys::<User>()` registers serve that page as JSON, and the functions `laravel_passkeys::passkeys` and `laravel_passkeys::delete` serve a page that renders on the server, such as an Inertia page.
+A settings page lists the user's passkeys, with when each was registered and last used, and lets the user delete the ones they no longer have. Two functions do the work: `laravel_passkeys::passkeys(&user)` and `laravel_passkeys::delete(&user, id)`. Call them from your own handlers, such as for a page that renders on the server or an Inertia page, or serve the crate's JSON handlers `index` and `destroy` at paths of your own.
 
 <a name="listing-passkeys"></a>
 ## Listing passkeys
 
-`GET /passkeys` answers with the logged-in user's passkeys, oldest first:
+`laravel_passkeys::passkeys(&user)` returns the user's passkeys as `Vec<RegisteredPasskey>`, oldest first. Each has the public fields `id`, `name`, `created_at`, and `last_used_at`, and serializes as:
 
 ```json
 [
@@ -24,21 +24,19 @@ A settings page lists the user's passkeys, with when each was registered and las
 ]
 ```
 
-Each entry is a `RegisteredPasskey`, with the public fields `id`, `name`, `created_at`, and `last_used_at`. Nothing in it is secret, and nothing in it identifies the passkey to an authenticator.
+Nothing in it is secret, and nothing in it identifies the passkey to an authenticator.
 
 <a name="deleting-a-passkey"></a>
 ## Deleting a passkey
 
-`DELETE /passkeys/{passkey}` deletes the logged-in user's passkey with that `id`, and answers `204 No Content`. An `id` that isn't one of the user's passkeys answers `404`, so one user can't delete another's.
+`laravel_passkeys::delete(&user, id)` deletes the user's passkey with that `id`. An `id` that isn't one of the user's passkeys fails with a `404`, so one user can't delete another's.
 
 Deleting the row stops the passkey from logging in, at once. It doesn't remove the passkey from the user's device or password manager, which keeps offering it, and a login with it then fails with `PasskeyError::Rejected`. Tell the user to remove it there too.
 
-The crate has no route to rename a passkey.
+The crate has no function to rename a passkey.
 
 <a name="a-settings-page-of-your-own"></a>
 ## A settings page of your own
-
-`laravel_passkeys::passkeys(&user)` returns the user's passkeys as `Vec<RegisteredPasskey>`, oldest first, and `laravel_passkeys::delete(&user, id)` deletes one, failing with a `404` for an `id` that isn't the user's. They're what the routes call:
 
 ```rust
 # mod app {
@@ -71,81 +69,17 @@ pub async fn forget_passkey(Authenticated(user): Authenticated<User>, Params(id)
 }
 ```
 
-<a name="middleware-for-the-routes"></a>
-## Middleware for the routes
+<a name="the-handlers"></a>
+## The handlers
 
-`route.passkeys::<User>()` registers the routes at the end of the statement, so you can give them middleware first:
+`handlers::index::<User>` answers `200` with the list above as JSON. `handlers::destroy::<User>` deletes the passkey whose key is the route's one parameter, such as `{passkey}` in `/user/passkeys/{passkey}`, and answers `204 No Content`, or `404` for a key that isn't one of the user's passkeys. Both take the user from the framework's `Authenticated`, so a guest gets the unauthenticated response even on a route without `Authenticate`.
 
-| Method | Runs on |
-| --- | --- |
-| `middleware` | Every passkey route |
-| `management_middleware` | The four routes that register, list, and delete the logged-in user's passkeys. It runs after `Authenticate`, so it can rely on a logged-in user |
-| `login_middleware` | The two login routes |
+Laravel for Rust names a route by its handler, as `route:list` shows, so link to one with `route!`, such as `route!(laravel_passkeys::handlers::index::<User>)`.
 
-```rust
-# mod app {
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
-# impl laravel_passkeys::PasskeyUser for User {
-#     const PASSKEY_TYPE: &'static str = "user";
-#     fn passkey_username(&self) -> String { self.email.clone() }
-#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
-# }
-# }
-# use app::User;
-use laravel::http::middleware::Throttle;
-use laravel::prelude::*;
-use laravel_passkeys::PasskeyRoutes;
+<a name="middleware-for-your-routes"></a>
+## Middleware for your routes
 
-pub fn routes(route: &mut Router) {
-    route
-        .passkeys::<User>()
-        .management_middleware(Throttle::per_minute(30).bucket("passkeys"))
-        .login_middleware(Throttle::per_minute(600).bucket("passkey-login").global());
-}
-```
-
-[Registering Passkeys](registering.md#asking-for-the-password-first) shows a password confirmation middleware for `management_middleware`, and [Security Notes](security.md#rate-limits) describes the limits each client already has on the login routes. The global `Throttle` above adds a cap across all clients.
-
-`PasskeyRoutes` is implemented for the framework's `Router` only.
-
-<a name="registering-the-handlers-yourself"></a>
-## Registering the handlers yourself
-
-To serve the routes under a prefix, register them in a group:
-
-```rust
-# mod app {
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
-# impl laravel_passkeys::PasskeyUser for User {
-#     const PASSKEY_TYPE: &'static str = "user";
-#     fn passkey_username(&self) -> String { self.email.clone() }
-#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
-# }
-# }
-# use app::User;
-use laravel::prelude::*;
-use laravel_passkeys::PasskeyRoutes;
-
-pub fn routes(route: &mut Router) {
-    route.prefix("/account").group(|route| {
-        route.passkeys::<User>();
-    });
-}
-```
-
-The routes are then `/account/passkeys/options`, `/account/passkeys/login`, and so on, and the browser package takes `{ prefix: "/account/passkeys" }`.
-
-The handlers are public in `laravel_passkeys::handlers`, generic over your user type, so you can also register each one yourself, under any path and with any middleware. Register `options`, `store`, `index`, and `destroy` behind `Authenticate`, and all six in your `web` routes:
+The routes are yours, so their middleware is too. Put the four that manage passkeys behind `Authenticate`, and add what else they need, such as a [password confirmation](registering.md#asking-for-the-password-first) or a limit per user. The two login routes already count each client's requests, as [Security Notes](security.md#rate-limits) describes. A global `Throttle` caps passkey logins across all clients:
 
 ```rust
 # mod app {
@@ -163,21 +97,26 @@ The handlers are public in `laravel_passkeys::handlers`, generic over your user 
 # }
 # use app::User;
 use laravel::auth::Authenticate;
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel_passkeys::handlers;
 
 pub fn routes(route: &mut Router) {
-    route.middleware(Authenticate).group(|route| {
-        route.post("/passkeys/options", handlers::options::<User>);
-        route.post("/passkeys", handlers::store::<User>);
-        route.get("/passkeys", handlers::index::<User>);
-        route.delete("/passkeys/{passkey}", handlers::destroy::<User>);
-    });
-    route.post("/passkeys/login/options", handlers::login_options);
-    route.post("/passkeys/login", handlers::login::<User>);
+    route
+        .middleware((Authenticate, Throttle::per_minute(30).bucket("passkeys")))
+        .group(|route| {
+            route.post("/user/passkeys/options", handlers::options::<User>);
+            route.post("/user/passkeys", handlers::store::<User>);
+            route.get("/user/passkeys", handlers::index::<User>);
+            route.delete("/user/passkeys/{passkey}", handlers::destroy::<User>);
+        });
+    route
+        .middleware(Throttle::per_minute(600).bucket("passkey-login").global())
+        .group(|route| {
+            route.post("/login/passkey/options", handlers::login_options);
+            route.post("/login/passkey", handlers::login::<User>);
+        });
 }
 ```
 
-Each handler only reads the request, calls one of the crate's functions, and answers. To add work of your own, such as recording a passkey login, write the handler around the function instead, as [Registering Passkeys](registering.md#registering-from-your-own-handlers) and [Logging In](login.md#verifying-a-login-in-your-own-handler) show.
-
-Laravel for Rust names a route by its handler, as `route:list` shows, so the route Laravel calls `passkeys.index` is `laravel_passkeys::handlers::index`, and `passkeys.login.options` is `handlers::login_options`. Link to one with `route!`, such as `route!(laravel_passkeys::handlers::index::<User>)`.
+A prefix works as for any route, such as `route.prefix("/account").group(..)`. The browser calls the URLs the routes end up at.

@@ -7,29 +7,40 @@
   </picture>
 </a>
 
-Browser helpers for the Rust crate [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys).
-They call the routes `route.passkeys::<User>()` registers, run the browser's WebAuthn ceremony, and
-send the result back. No dependencies.
+Optional browser helpers for the Rust crate [`laravel-passkeys`](https://crates.io/crates/laravel-passkeys).
+They fetch options from your routes, run the browser's WebAuthn ceremony, and post the result back.
+No dependencies. The crate doesn't need this package: any client that speaks its JSON, including
+the browser's own `PublicKeyCredential.parseCreationOptionsFromJSON` and `toJSON()`, works too, as
+the crate's guide on the browser side shows. The package helps in browsers that lack those methods.
 
 ```shell
 npm install @sanlilab/laravel-passkeys
 ```
 
+The crate provides no routes, so pass the URLs of your own:
+
 ```ts
 import { loginWithPasskey, registerPasskey } from "@sanlilab/laravel-passkeys";
 
 // On the settings page, for a logged-in user...
-await registerPasskey("MacBook");
+await registerPasskey({ optionsUrl: "/user/passkeys/options", url: "/user/passkeys", name: "MacBook" });
 
 // On the login page...
-const { redirect } = await loginWithPasskey({ remember: true });
-window.location.assign(redirect);
+const { two_factor } = await loginWithPasskey({
+  optionsUrl: "/login/passkey/options",
+  url: "/login/passkey",
+  remember: true,
+});
+window.location.assign(two_factor ? "/two-factor-challenge" : "/dashboard");
 ```
 
-`loginWithPasskey({ autofill: true })` offers passkeys in the browser's autofill instead of a dialog;
-the page needs an input with `autocomplete="username webauthn"`. When the app registers its routes
-with `passkeys_with_two_factor`, check `two_factor` in the response: `redirect` is then your
-two-factor challenge page.
+`optionsUrl` and `url` are required: leaving one out is a TypeScript error, and a `TypeError` in plain
+JavaScript. `loginWithPasskey` resolves to `{ two_factor }`, and the page picks where to go, since only
+your application knows its URLs. `two_factor` is `true` when your login route started a two-factor
+challenge instead of logging the user in.
+
+`loginWithPasskey({ ..., autofill: true })` offers passkeys in the browser's autofill instead of a
+dialog; the page needs an input with `autocomplete="username webauthn"`.
 
 Requests send the CSRF token from the `XSRF-TOKEN` cookie, or from a
 `<meta name="csrf-token">` tag. When the server refuses a request, the helpers throw a `PasskeyError`

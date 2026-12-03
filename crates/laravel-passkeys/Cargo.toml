@@ -1,7 +1,7 @@
 [package]
 name = "laravel-passkeys"
 description = "Passwordless login with passkeys (WebAuthn) for Laravel for Rust."
-version.workspace = true
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -14,18 +14,15 @@ include = ["/src/**", "/database/**", "/docs/**", "/skills/**", "/build.rs", "/C
 
 [features]
 default = []
-## Lets a passkey login ask for a two-factor code too, with `laravel-two-factor`.
-two-factor = ["dep:laravel-two-factor"]
 ## Builds the crate on its own with SQLite. An application doesn't need it.
-database-sqlite = ["laravel-rust/database-sqlite", "laravel-two-factor?/database-sqlite"]
+database-sqlite = ["laravel-rust/database-sqlite"]
 ## Builds the crate on its own with PostgreSQL. An application doesn't need it.
-database-postgres = ["laravel-rust/database-postgres", "laravel-two-factor?/database-postgres"]
+database-postgres = ["laravel-rust/database-postgres"]
 ## Builds the crate on its own with MySQL and MariaDB. An application doesn't need it.
-database-mysql = ["laravel-rust/database-mysql", "laravel-two-factor?/database-mysql"]
+database-mysql = ["laravel-rust/database-mysql"]
 
 [dependencies]
 laravel-rust = { workspace = true, features = ["database"] }
-laravel-two-factor = { workspace = true, optional = true }
 hex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -36,6 +33,8 @@ webauthn-rs-proto.workspace = true
 
 [dev-dependencies]
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
+# The guides and tests show passkeys composed with two-factor authentication.
+laravel-two-factor.workspace = true
 serde_json.workspace = true
 totp-rs.workspace = true
 webauthn-authenticator-rs.workspace = true
@@ -43,10 +42,5 @@ webauthn-authenticator-rs.workspace = true
 [lints]
 workspace = true
 
-[[test]]
-name = "two_factor"
-required-features = ["two-factor"]
-
 [package.metadata.docs.rs]
-features = ["database-sqlite", "two-factor"]
-rustdoc-args = ["--cfg", "docsrs"]
+features = ["database-sqlite"]

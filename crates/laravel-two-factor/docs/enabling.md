@@ -233,7 +233,7 @@ pub fn routes(route: &mut Router) {
 
 Other users get a `403` with `TwoFactorError::Required`. With `redirect_to`, a browser goes to your setup page instead, and a request that expects JSON still gets the `403`.
 
-`Required` checks that the user has two-factor authentication turned on. It doesn't check how the current session logged in: a session that a passkey started, through `laravel-passkeys` without its `two-factor` feature, passes too.
+`Required` checks that the user has two-factor authentication turned on. It doesn't check how the current session logged in: a session that a passkey started, through a `laravel-passkeys` login that skips the challenge, passes too.
 
 <a name="errors"></a>
 ## Errors

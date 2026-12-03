@@ -36,13 +36,4 @@ pub struct PasskeysConfig {
     /// Passkey logins each client may start per minute, by asking for login options.
     #[env("PASSKEYS_LOGIN_OPTIONS_PER_MINUTE", default = 30)]
     pub login_options_per_minute: u32,
-
-    /// Where the login response tells the browser to go after a passkey login.
-    #[env("PASSKEYS_REDIRECT", default = "/")]
-    pub redirect: String,
-
-    /// Where the login response sends users who still owe a two-factor code, with the routes
-    /// that `passkeys_with_two_factor` registers under the `two-factor` feature.
-    #[env("PASSKEYS_TWO_FACTOR_REDIRECT", default = "/two-factor-challenge")]
-    pub two_factor_redirect: String,
 }

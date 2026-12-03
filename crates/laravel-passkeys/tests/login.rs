@@ -17,10 +17,8 @@ async fn a_passkey_logs_its_owner_in(app: Application) -> laravel::Result<()> {
 
     let response = browser.log_in(&app).await?;
 
-    response
-        .assert_ok()
-        .assert_json(json!({ "redirect": "/", "two_factor": false }))
-        .assert_authenticated_as(&user);
+    response.assert_ok().assert_authenticated_as(&user);
+    assert_eq!(response.json(), json!({ "two_factor": false }));
     app.get("/whoami")
         .with_cookies_from(&response)
         .await

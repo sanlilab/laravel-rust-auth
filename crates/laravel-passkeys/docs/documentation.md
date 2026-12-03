@@ -4,7 +4,7 @@
     - [Registering Passkeys](registering.md)
     - [Logging In](login.md)
     - [Managing Passkeys](managing.md)
-    - [The Browser Package](javascript.md)
+    - [The Browser Side](javascript.md)
     - [Passkeys and Two-Factor Authentication](two-factor.md)
 - ## Operations
     - [Security Notes](security.md)

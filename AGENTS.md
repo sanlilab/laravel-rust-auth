@@ -30,7 +30,8 @@ The Rust skills are maintained in one place and synced here. Do not edit them in
 
 ## Shape: it should feel like a first-party Laravel package
 
-- One service provider per crate; configuration through env-backed `#[derive(Section)]` structs with sensible defaults; migrations registered through the provider; routes opt-in from the app (e.g. `route.passkeys()`), never forced.
+- One service provider per crate; configuration through env-backed `#[derive(Section)]` structs with sensible defaults; migrations registered through the provider.
+- A crate is a library first: plain public functions an application calls from its own handlers. It registers no routes and knows no URLs. Optional thin handlers in a `handlers` module wrap those functions, and the application serves them at paths it chooses. Security rules live in the functions, so they hold whichever handler calls them.
 - The app keeps control: it registers guards, owns its `User` model, and can override every default (views, routes, messages, config).
 - Small, expressive public API with domain names (`two_factor::enable`, `user.create_token(..)`, `token.can(..)`). Hide internals behind `pub(crate)`.
 - Match the framework's own style: read sibling framework crates (e.g. `laravel-rust-http`, `laravel-rust-notifications`) and copy their conventions for errors, builders, testing fakes, and docs.

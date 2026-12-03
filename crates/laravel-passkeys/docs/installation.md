@@ -3,7 +3,8 @@
 - [Introduction](#introduction)
 - [Installation](#installation)
     - [Your user type](#your-user-type)
-    - [Registering the provider and the routes](#registering-the-provider-and-the-routes)
+    - [Registering the provider](#registering-the-provider)
+    - [Your routes](#your-routes)
     - [Running the migration](#running-the-migration)
 - [The relying party](#the-relying-party)
     - [Local development](#local-development)
@@ -18,7 +19,7 @@
 
 `laravel-passkeys` lets users log in with passkeys: Face ID, Touch ID, Windows Hello, a password manager, or a security key, without typing a username or a password. A user registers a passkey from a settings page while logged in, and from then on logs in by choosing it in the browser's dialog or autofill.
 
-The server side of WebAuthn comes from [`webauthn-rs`](https://crates.io/crates/webauthn-rs). The crate adds six opt-in routes, a `passkeys` table, and the [`@sanlilab/laravel-passkeys`](javascript.md) browser package that runs the browser side. The server stores only public keys, so its database holds nothing that logs anyone in.
+The server side of WebAuthn comes from [`webauthn-rs`](https://crates.io/crates/webauthn-rs). The crate gives you a function for each step of a ceremony, optional handlers that serve those functions as JSON, and a `passkeys` table. It registers no routes and knows no URLs: your application serves the handlers, or handlers of its own, at the paths it chooses. The browser side is yours as well: the browser's own WebAuthn methods, the optional [`@sanlilab/laravel-passkeys`](javascript.md#the-browser-package) package, or any other WebAuthn client, as [The Browser Side](javascript.md) explains. The server stores only public keys, so its database holds nothing that logs anyone in.
 
 The crate plugs into the framework's session authentication. Read the framework's `authentication.md`, `session.md`, and `cache.md` guides first.
 
@@ -31,7 +32,7 @@ Add the crate to your application:
 cargo add laravel-passkeys
 ```
 
-Then implement `PasskeyUser` for your user model, register the service provider and the routes, and run the migration.
+Then implement `PasskeyUser` for your user model, register the service provider and your routes, and run the migration.
 
 <a name="your-user-type"></a>
 ### Your user type
@@ -80,12 +81,39 @@ impl PasskeyUser for User {
 
 The user's key may be an integer, a UUID, a ULID, or a string. The table stores it as text.
 
-<a name="registering-the-provider-and-the-routes"></a>
-### Registering the provider and the routes
+<a name="registering-the-provider"></a>
+### Registering the provider
 
-Register `PasskeysServiceProvider`, and add the routes to your `web` routes, because the ceremonies keep their ID in the session:
+Register `PasskeysServiceProvider` in `src/app.rs`:
 
 ```rust,no_run
+use laravel::Application;
+use laravel_passkeys::PasskeysServiceProvider;
+
+Application::configure().with_providers(|providers| {
+    providers.add(PasskeysServiceProvider);
+});
+```
+
+The provider registers the [configuration](#configuration), the migration, and the relying party, and [checks the settings](#checks-at-boot) when the application boots. It registers no routes.
+
+<a name="your-routes"></a>
+### Your routes
+
+A passkey takes six routes: two to register one, two to log in with one, and two for a settings page to list and delete them. The crate's functions do the work, and `laravel_passkeys::handlers` has a thin handler over each that answers in JSON:
+
+| Handler | Calls | Does |
+| --- | --- | --- |
+| `options` | `registration_options` | Starts [registering a passkey](registering.md) for the logged-in user |
+| `store` | `register` | Verifies the new passkey and stores it |
+| `index` | `passkeys` | [Lists](managing.md) the user's passkeys |
+| `destroy` | `delete` | Deletes one of them |
+| `login_options` | `login_options` | Starts a [login](login.md) |
+| `login` | `verify_login` | Verifies the passkey and logs its owner in |
+
+Register them with your `web` routes, because a ceremony keeps its ID in the session, at paths you choose. Put the four that manage passkeys behind `Authenticate`. The paths below are this guide's choice, and the other guides use them too:
+
+```rust
 # mod app {
 # use laravel::auth::{Authenticatable, RememberToken};
 # use laravel::hash::PasswordHash;
@@ -100,32 +128,25 @@ Register `PasskeysServiceProvider`, and add the routes to your `web` routes, bec
 # }
 # }
 # use app::User;
-use laravel::Application;
-use laravel_passkeys::{PasskeyRoutes, PasskeysServiceProvider};
+use laravel::auth::Authenticate;
+use laravel::prelude::*;
+use laravel_passkeys::handlers;
 
-Application::configure()
-    .with_providers(|providers| {
-        providers.add(PasskeysServiceProvider);
-    })
-    .with_routing(|routing, _| {
-        routing.web(|route| {
-            route.passkeys::<User>();
-        });
+pub fn routes(route: &mut Router) {
+    route.middleware(Authenticate).group(|route| {
+        route.post("/user/passkeys/options", handlers::options::<User>);
+        route.post("/user/passkeys", handlers::store::<User>);
+        route.get("/user/passkeys", handlers::index::<User>);
+        route.delete("/user/passkeys/{passkey}", handlers::destroy::<User>);
     });
+    route.post("/login/passkey/options", handlers::login_options);
+    route.post("/login/passkey", handlers::login::<User>);
+}
 ```
 
-`route.passkeys::<User>()` registers six routes:
+The management handlers take the user from the framework's `Authenticated`, so a guest who reaches one without `Authenticate` still gets the framework's unauthenticated response, and nothing runs. The login handlers count each client's requests themselves, as [Security Notes](security.md#rate-limits) describes.
 
-| Route | Who | Handler in `laravel_passkeys::handlers` | Does |
-| --- | --- | --- | --- |
-| `POST /passkeys/options` | logged in | `options` | Starts [registering a passkey](registering.md) |
-| `POST /passkeys` | logged in | `store` | Verifies the new passkey and stores it |
-| `GET /passkeys` | logged in | `index` | [Lists](managing.md) the user's passkeys |
-| `DELETE /passkeys/{passkey}` | logged in | `destroy` | Deletes one of them |
-| `POST /passkeys/login/options` | anyone | `login_options` | Starts a [login](login.md) |
-| `POST /passkeys/login` | anyone | `login` | Verifies the passkey and logs its owner in |
-
-The first four run behind the framework's `Authenticate`. [Managing Passkeys](managing.md#middleware-for-the-routes) shows how to give the routes middleware of your own, and how to register the handlers under other paths.
+When a route needs to do more, such as asking for a two-factor code after a passkey or recording a login, write its handler yourself around the same function. [Registering Passkeys](registering.md#registering-from-your-own-handlers) and [Logging In](login.md#verifying-a-login-in-your-own-handler) show how. The browser calls whichever URLs you chose.
 
 <a name="running-the-migration"></a>
 ### Running the migration
@@ -175,8 +196,8 @@ The crate reads these environment variables into the `PasskeysConfig` section:
 | `PASSKEYS_RP_NAME` | `relying_party_name` | The name browsers show while asking for a passkey | `APP_NAME` |
 | `PASSKEYS_ATTEMPTS_PER_MINUTE` | `attempts_per_minute` | Passkey logins each client may attempt per minute. A successful login starts the count over | `10` |
 | `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE` | `login_options_per_minute` | Passkey logins each client may start per minute, by asking for login options | `30` |
-| `PASSKEYS_REDIRECT` | `redirect` | Where the login response sends the browser | `/` |
-| `PASSKEYS_TWO_FACTOR_REDIRECT` | `two_factor_redirect` | Where users who still owe a two-factor code go, with the [`two-factor` feature](two-factor.md) | `/two-factor-challenge` |
+
+The crate has no setting for where the browser goes after a login: the browser code that made the request picks that, because only your application knows its URLs.
 
 [Security Notes](security.md#rate-limits) describes how the two login limits count.
 
@@ -221,11 +242,10 @@ Between the request for options and the browser's answer, a ceremony's state wai
 
 | Feature | Enables |
 | --- | --- |
-| `two-factor` | [`passkeys_with_two_factor`](two-factor.md) and `handlers::login_with_two_factor`, through `laravel-two-factor` |
 | `database-sqlite` | `laravel-rust/database-sqlite` |
 | `database-postgres` | `laravel-rust/database-postgres` |
 | `database-mysql` | `laravel-rust/database-mysql` |
 
-`two-factor` is off by default, so an application without two-factor authentication doesn't build `laravel-two-factor`, `totp-rs`, or `qrcode`.
+The crate doesn't depend on `laravel-two-factor`. An application that has both [composes them](two-factor.md) in its own login handler.
 
 An application needs none of the `database-*` features: its own `laravel-rust` database driver feature is enough. They exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database` feature unless a driver is enabled too.

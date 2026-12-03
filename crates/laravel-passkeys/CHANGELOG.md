@@ -4,14 +4,54 @@ Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breakin
 
 ## 0.2.0 (unreleased)
 
+The crate is a library the application wires itself: it registers no routes and knows no URLs.
+
+### Breaking
+
+- `PasskeyRoutes` and `PendingPasskeyRoutes` are gone, with the `/passkeys/...` routes they registered. Serve the handlers in `handlers` at paths of your own, with `Authenticate` around the four that manage passkeys, or write your own handlers around the functions below.
+- `PASSKEYS_REDIRECT` and `PASSKEYS_TWO_FACTOR_REDIRECT`, and the `redirect` and `two_factor_redirect` fields of `PasskeysConfig`, are gone. `LoginResponse` is `{ "two_factor": bool }`: the browser code that made the request picks where to go. `LoginResponse::logged_in()` and `LoginResponse::two_factor_challenge()` build it for a handler of your own.
+- The `two-factor` feature, `passkeys_with_two_factor` and `handlers::login_with_two_factor` are gone, and the crate no longer depends on `laravel-two-factor`. A login handler of your own composes the two crates with `verify_login`, as the two-factor guide shows.
+- `@sanlilab/laravel-passkeys` 0.2.0 has no `prefix` and no default URL. Each helper takes the URLs it calls, and `loginWithPasskey` resolves to `{ two_factor }`.
+
+```rust,ignore
+// 0.1
+route.passkeys::<User>().login_middleware(Throttle::per_minute(10));
+
+// 0.2: the paths are yours
+route.middleware(Authenticate).group(|route| {
+    route.post("/user/passkeys/options", handlers::options::<User>);
+    route.post("/user/passkeys", handlers::store::<User>);
+    route.get("/user/passkeys", handlers::index::<User>);
+    route.delete("/user/passkeys/{passkey}", handlers::destroy::<User>);
+});
+route.middleware(Throttle::per_minute(10)).group(|route| {
+    route.post("/login/passkey/options", handlers::login_options);
+    route.post("/login/passkey", handlers::login::<User>);
+});
+```
+
+```ts
+// 0.1
+await registerPasskey("MacBook");
+const { redirect } = await loginWithPasskey({ remember: true });
+window.location.assign(redirect);
+
+// 0.2
+await registerPasskey({ optionsUrl: "/user/passkeys/options", url: "/user/passkeys", name: "MacBook" });
+const { two_factor } = await loginWithPasskey({ optionsUrl: "/login/passkey/options", url: "/login/passkey", remember: true });
+window.location.assign(two_factor ? "/two-factor-challenge" : "/dashboard");
+```
+
 ### Added
 
 - The ceremonies are public functions, which an application calls from handlers of its own: `registration_options(&user, &session)` and `register(&user, &session, name, &credential)` register a passkey, and `login_options(&session, &request)` and `verify_login::<U>(&session, &request, &credential)` verify a login and return the passkey's owner without logging them in. The single-use ceremony, the one pending ceremony per session, both login rate limits, the user handle check and the signature counter live in these functions, so they hold whichever handler calls them.
 - `RegistrationCredential` and `LoginCredential` are the browser's answers. They deserialize from the JSON that `PublicKeyCredential.toJSON()` returns, and work as fields of a `#[laravel::input]` struct, so `Valid<T>`, `ValidRequest<T>` and `Json<T>` read them with the application's other fields.
 
+- The guides document the JSON the functions and handlers take and return, independent of any client, and show the browser's own `parseCreationOptionsFromJSON`, `parseRequestOptionsFromJSON` and `toJSON()`. The browser package is optional.
+
 ### Changed
 
-- The handlers in `handlers` are thin wrappers over those functions. A login or registration body without a valid `credential` now fails validation on `credential` or its fields, instead of with `the request body is invalid`, and a login body that fails validation no longer counts against `PASSKEYS_ATTEMPTS_PER_MINUTE`.
+- The handlers in `handlers` are thin wrappers over those functions, and the management handlers refuse a guest even on a route without `Authenticate`. A login or registration body without a valid `credential` now fails validation on `credential` or its fields, instead of with `the request body is invalid`, and a login body that fails validation no longer counts against `PASSKEYS_ATTEMPTS_PER_MINUTE`.
 
 ## 0.1.0 (2026-12-03)
 

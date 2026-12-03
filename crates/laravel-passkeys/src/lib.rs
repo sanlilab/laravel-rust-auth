@@ -1,5 +1,4 @@
 #![doc = include_str!("../README.md")]
-#![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod ceremony;
 mod config;
@@ -10,7 +9,6 @@ mod login;
 mod provider;
 mod registration;
 mod relying_party;
-mod routes;
 mod user;
 
 pub use self::config::PasskeysConfig;
@@ -21,7 +19,6 @@ pub use self::provider::PasskeysServiceProvider;
 pub use self::registration::{
     RegistrationCredential, RegistrationOptions, delete, passkeys, register, registration_options,
 };
-pub use self::routes::{PasskeyRoutes, PendingPasskeyRoutes};
 pub use self::user::PasskeyUser;
 
 /// The guides in `docs/`, whose examples compile as doctests.

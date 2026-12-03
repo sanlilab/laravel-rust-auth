@@ -7,7 +7,6 @@ use laravel::model::{create, model};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_passkeys::{PasskeyUser, PasskeysServiceProvider, handlers};
-#[cfg(feature = "two-factor")]
 use laravel_two_factor::{TwoFactorAuthenticatable, TwoFactorServiceProvider};
 use serde_json::Value;
 use webauthn_authenticator_rs::WebauthnAuthenticator;
@@ -41,7 +40,6 @@ impl PasskeyUser for User {
     }
 }
 
-#[cfg(feature = "two-factor")]
 impl TwoFactorAuthenticatable for User {
     const TWO_FACTOR_TYPE: &'static str = "user";
 
@@ -65,7 +63,6 @@ pub(crate) fn base() -> ApplicationBuilder {
         .with_env("APP_URL", ORIGIN)
         .with_providers(|providers| {
             providers.add(PasskeysServiceProvider);
-            #[cfg(feature = "two-factor")]
             providers.add(TwoFactorServiceProvider);
         })
         .with_migrations(laravel::db::migrations!("tests/migrations"))

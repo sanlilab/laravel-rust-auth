@@ -11,7 +11,7 @@
 
 Many passkey tests need no authenticator: listing and deleting passkeys, the shape of the options, and who may call which route. A test that registers a passkey or logs in with one needs something that signs like an authenticator. The `webauthn-authenticator-rs` crate, from the authors of `webauthn-rs`, has a software authenticator for that, and the crate's own tests use it.
 
-The examples use the `User` model from [Installation](installation.md#your-user-type) and the routes `route.passkeys::<User>()` registers. They import `User` from your application. The framework's `testing.md` guide covers the rest of the test setup.
+The examples use the `User` model from [Installation](installation.md#your-user-type), and the crate's handlers served at the paths [Your routes](installation.md#your-routes) chose. Use your application's own paths. They import `User` from your application. The framework's `testing.md` guide covers the rest of the test setup.
 
 <a name="testing-without-an-authenticator"></a>
 ## Testing without an authenticator
@@ -26,7 +26,7 @@ use laravel::testing::prelude::*;
 async fn registration_asks_for_a_discoverable_passkey(app: Application) -> laravel::Result<()> {
     let user = create!(User { email: "taylor@laravel.com", password: "password" }).await?;
 
-    app.post("/passkeys/options")
+    app.post("/user/passkeys/options")
         .acting_as(&user)
         .header("accept", "application/json")
         .await
@@ -36,14 +36,14 @@ async fn registration_asks_for_a_discoverable_passkey(app: Application) -> larav
                 "authenticatorSelection": { "residentKey": "required", "userVerification": "required" },
             },
         }));
-    app.get("/passkeys").acting_as(&user).await.assert_ok().assert_json(json!([]));
+    app.get("/user/passkeys").acting_as(&user).await.assert_ok().assert_json(json!([]));
 
     Ok(())
 }
 
 #[laravel::test]
 async fn guests_cannot_register_passkeys(app: Application) {
-    app.post("/passkeys/options")
+    app.post("/user/passkeys/options")
         .header("accept", "application/json")
         .await
         .assert_unauthorized();
@@ -93,33 +93,33 @@ impl Browser {
         }
     }
 
-    /// Registers a passkey for the user, returning the answer to `POST /passkeys`.
+    /// Registers a passkey for the user, returning the answer of your route that stores it.
     pub async fn register<U: Authenticatable>(&mut self, app: &Application, user: &U, name: &str) -> TestResponse {
         let options = app
-            .post("/passkeys/options")
+            .post("/user/passkeys/options")
             .acting_as(user)
             .header("accept", "application/json")
             .await;
         options.assert_ok();
         let credential = self.create(&options.json());
 
-        app.post("/passkeys")
+        app.post("/user/passkeys")
             .acting_as(user)
             .with_cookies_from(&options)
             .json(json!({ "name": name, "credential": credential }))
             .await
     }
 
-    /// Logs in with the passkey, returning the answer to `POST /passkeys/login`.
+    /// Logs in with the passkey, returning the answer of your login route.
     pub async fn log_in(&mut self, app: &Application) -> TestResponse {
         let options = app
-            .post("/passkeys/login/options")
+            .post("/login/passkey/options")
             .header("accept", "application/json")
             .await;
         options.assert_ok();
         let credential = self.get(&options.json());
 
-        app.post("/passkeys/login")
+        app.post("/login/passkey")
             .with_cookies_from(&options)
             .json(json!({ "credential": credential }))
             .await
@@ -176,7 +176,7 @@ async fn a_registered_passkey_logs_its_owner_in(app: Application) -> laravel::Re
         .log_in(&app)
         .await
         .assert_ok()
-        .assert_json(json!({ "redirect": "/", "two_factor": false }))
+        .assert_json(json!({ "two_factor": false }))
         .assert_authenticated_as(&user);
 
     Ok(())
@@ -197,7 +197,7 @@ async fn a_deleted_passkey_cannot_log_in(app: Application) -> laravel::Result<()
     browser.register(&app, &user, "MacBook").await.assert_created();
     let passkey = &laravel_passkeys::passkeys(&user).await?[0];
 
-    app.delete(format!("/passkeys/{}", passkey.id))
+    app.delete(format!("/user/passkeys/{}", passkey.id))
         .acting_as(&user)
         .await
         .assert_no_content();
@@ -213,7 +213,7 @@ async fn a_deleted_passkey_cannot_log_in(app: Application) -> laravel::Result<()
 }
 ```
 
-With the [`two-factor` feature](two-factor.md), the same helper tests a login that waits for a code: assert `json!({ "two_factor": true })` and `assert_guest()`, then answer the challenge with the login's cookies, as `laravel-two-factor`'s testing guide shows.
+With a login handler that [asks for a two-factor code](two-factor.md), the same helper tests a login that waits for one: assert `json!({ "two_factor": true })` and `assert_guest()`, then answer the challenge with the login's cookies, as `laravel-two-factor`'s testing guide shows.
 
 <a name="testing-throttling"></a>
 ## Testing throttling
@@ -229,9 +229,9 @@ async fn passkey_logins_are_throttled(app: Application) -> laravel::Result<()> {
     let user = create!(User { email: "taylor@laravel.com", password: "password" }).await?;
     let mut browser = Browser::new();
     browser.register(&app, &user, "MacBook").await.assert_created();
-    let options = app.post("/passkeys/login/options").header("accept", "application/json").await;
+    let options = app.post("/login/passkey/options").header("accept", "application/json").await;
     let credential = browser.get(&options.json());
-    let answer = || app.post("/passkeys/login").json(json!({ "credential": credential }));
+    let answer = || app.post("/login/passkey").json(json!({ "credential": credential }));
 
     for _ in 0..10 {
         answer().await.assert_unprocessable();

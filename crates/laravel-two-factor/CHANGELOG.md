@@ -2,7 +2,7 @@
 
 Notable changes to `laravel-two-factor`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-03)
 
 The first release.
 

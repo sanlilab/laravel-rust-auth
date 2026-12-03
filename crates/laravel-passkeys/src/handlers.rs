@@ -61,9 +61,10 @@ use crate::login::{LoginCredential, LoginOptions, LoginResponse};
 use crate::registration::{RegistrationCredential, RegistrationOptions};
 use crate::user::PasskeyUser;
 
-/// The body [`store`] reads: `{ "name": "...", "credential": ... }`.
+/// The body [`store`] reads: `{ "name": "...", "credential": ... }`. `store` takes the user from
+/// `Authenticated<U>`, of the route's own user type, so the body asks for nobody more.
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 struct NewPasskey {
     name: Option<String>,
     credential: RegistrationCredential,

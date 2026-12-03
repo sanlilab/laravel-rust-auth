@@ -11,7 +11,7 @@ The crate is a library the application wires itself: it registers no routes and 
 - `PasskeyRoutes` and `PendingPasskeyRoutes` are gone, with the `/passkeys/...` routes they registered. Serve the handlers in `handlers` at paths of your own, with `Authenticate` around the four that manage passkeys, or write your own handlers around the functions below.
 - `PASSKEYS_REDIRECT` and `PASSKEYS_TWO_FACTOR_REDIRECT`, and the `redirect` and `two_factor_redirect` fields of `PasskeysConfig`, are gone. `LoginResponse` is `{ "two_factor": bool }`: the browser code that made the request picks where to go. `LoginResponse::logged_in()` and `LoginResponse::two_factor_challenge()` build it for a handler of your own.
 - The `two-factor` feature, `passkeys_with_two_factor` and `handlers::login_with_two_factor` are gone, and the crate no longer depends on `laravel-two-factor`. A login handler of your own composes the two crates with `verify_login`, as the two-factor guide shows.
-- `@sanlilab/laravel-passkeys` 0.2.0 has no `prefix` and no default URL. Each helper takes the URLs it calls, and `loginWithPasskey` resolves to `{ two_factor }`.
+- `@sanlilab/laravel-passkeys` 0.2.0 has no `prefix` and no default URL. Each helper takes one object with the URLs it calls, `registerPasskey({ optionsUrl, url, name })` and `loginWithPasskey({ optionsUrl, url, ... })`, and `loginWithPasskey` resolves to `{ two_factor }`. The shared options type `PasskeyOptions` is now `PasskeyRequestOptions`, and `registerPasskey` takes `RegisterOptions`.
 
 ```rust,ignore
 // 0.1

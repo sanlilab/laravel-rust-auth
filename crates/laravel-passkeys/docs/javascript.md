@@ -52,7 +52,7 @@ Errors come back with the framework's JSON error body, `{ "message": "..." }`, p
 | `429` | The client has used up a [rate limit](security.md#rate-limits). The response has a `Retry-After` header |
 | `500` | `PasskeyError::Configuration`, or the database failed |
 
-Every answer to a ceremony that gets past validation uses the ceremony up, so a client asks for new options before each attempt.
+An answer that fails to verify still uses its ceremony up, so a client asks for new options before each attempt.
 
 <a name="with-the-browsers-own-methods"></a>
 ## With the browser's own methods

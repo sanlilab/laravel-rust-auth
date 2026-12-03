@@ -19,6 +19,9 @@
     }
   },
   "files": ["dist", "src", "README.md"],
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": false,
   "scripts": {
     "build": "tsc",

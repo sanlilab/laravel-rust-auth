@@ -1,9 +1,10 @@
-//! The handlers behind the passkey routes.
+//! Thin handlers over the crate's functions, serving the JSON that `@sanlilab/laravel-passkeys`
+//! sends and expects.
 //!
-//! [`PasskeyRoutes`](crate::PasskeyRoutes) registers them. Register them yourself to serve them
-//! under other paths, and link to them with `route!`, such as
-//! `route!(laravel_passkeys::handlers::index::<User>)`. `route:list` names each route by its
-//! handler, so `laravel_passkeys::handlers::index` is the route Laravel calls `passkeys.index`.
+//! Each one reads the request, calls the function named in its docs, and answers. Register them
+//! yourself, under the paths you choose, or write your own handlers around the same functions.
+//! [`PasskeyRoutes`](crate::PasskeyRoutes) registers them under `/passkeys`. `route:list` names
+//! each route by its handler, and `route!(laravel_passkeys::handlers::index::<User>)` links to one.
 
 use laravel::auth::{Auth, Authenticated};
 use laravel::http::{Created, Json, NoContent, Request};
@@ -13,11 +14,31 @@ use laravel::session::Session;
 use laravel_two_factor::{self as two_factor, TwoFactorAuthenticatable};
 
 use crate::credential::RegisteredPasskey;
-use crate::login::{self, LoginOptions, LoginResponse};
-use crate::registration::{self, RegistrationOptions};
+use crate::login::{LoginCredential, LoginOptions, LoginResponse};
+use crate::registration::{RegistrationCredential, RegistrationOptions};
 use crate::user::PasskeyUser;
 
-/// `GET /passkeys`: the logged-in user's passkeys, oldest first.
+/// The body [`store`] reads: `{ "name": "...", "credential": ... }`.
+#[laravel::input]
+#[validate(authenticated)]
+struct NewPasskey {
+    name: Option<String>,
+    credential: RegistrationCredential,
+}
+
+/// The body [`login`] reads: `{ "credential": ..., "remember": false }`.
+#[laravel::input]
+#[validate(anyone)]
+struct PasskeyLogin {
+    credential: LoginCredential,
+    #[serde(default)]
+    remember: bool,
+}
+
+/// Answers with the logged-in user's passkeys, oldest first, from [`passkeys`](crate::passkeys).
+///
+/// A guest gets the framework's unauthenticated response, even on a route without
+/// `Authenticate`.
 ///
 /// # Errors
 ///
@@ -25,70 +46,78 @@ use crate::user::PasskeyUser;
 pub async fn index<U: PasskeyUser>(
     Authenticated(user): Authenticated<U>,
 ) -> laravel::Result<Json<Vec<RegisteredPasskey>>> {
-    Ok(Json(registration::passkeys(&user).await?))
+    Ok(Json(crate::passkeys(&user).await?))
 }
 
-/// `POST /passkeys/options`: the options the browser passes to `navigator.credentials.create`
-/// to register a passkey for the logged-in user.
+/// Answers with the options to register a passkey for the logged-in user, from
+/// [`registration_options`](crate::registration_options). It takes no body.
+///
+/// A guest gets the framework's unauthenticated response, even on a route without
+/// `Authenticate`.
 ///
 /// # Errors
 ///
-/// Fails when the user's passkeys can't be loaded or the options can't be built.
+/// Fails as [`registration_options`](crate::registration_options) does.
 pub async fn options<U: PasskeyUser>(
     Authenticated(user): Authenticated<U>,
     session: Session,
 ) -> laravel::Result<Json<RegistrationOptions>> {
-    Ok(Json(registration::start(&user, &session).await?))
+    Ok(Json(crate::registration_options(&user, &session).await?))
 }
 
-/// `POST /passkeys`: verifies the browser's new credential and stores it for the logged-in
-/// user. The body is `{ "name": "...", "credential": ... }`.
+/// Stores the browser's new passkey for the logged-in user with [`register`](crate::register),
+/// and answers `201 Created` with it. The body is `{ "name": "...", "credential": ... }`, and
+/// `name` may be left out.
+///
+/// A guest gets the framework's unauthenticated response, even on a route without
+/// `Authenticate`.
 ///
 /// # Errors
 ///
-/// Fails with [`PasskeyError::NoCeremony`](crate::PasskeyError::NoCeremony) without
-/// [`options`] for the same user first, with [`PasskeyError::Rejected`](crate::PasskeyError::Rejected)
-/// when the credential doesn't verify, and with
-/// [`PasskeyError::AlreadyRegistered`](crate::PasskeyError::AlreadyRegistered) when the
-/// credential is already stored.
+/// Fails with a `422` when the body isn't of that shape, and as [`register`](crate::register)
+/// does.
 pub async fn store<U: PasskeyUser>(
     Authenticated(user): Authenticated<U>,
     session: Session,
     request: Request,
 ) -> laravel::Result<Created<RegisteredPasskey>> {
-    let new = crate::body::read(&request)?;
+    let body: NewPasskey = request.validate().await?;
+    let name = body.name.as_deref().unwrap_or_default();
 
-    Ok(Created(registration::finish(&user, &session, new).await?))
+    Ok(Created(crate::register(&user, &session, name, &body.credential).await?))
 }
 
-/// `DELETE /passkeys/{passkey}`: deletes one of the logged-in user's passkeys. Another user's
-/// passkey is a `404`.
+/// Deletes the logged-in user's passkey whose key is the route's one parameter, with
+/// [`delete`](crate::delete), and answers `204 No Content`.
+///
+/// A guest gets the framework's unauthenticated response, even on a route without
+/// `Authenticate`.
 ///
 /// # Errors
 ///
-/// Fails when the passkey can't be deleted.
+/// Fails with a `404` for a key that isn't one of the user's passkeys.
 pub async fn destroy<U: PasskeyUser>(
     Authenticated(user): Authenticated<U>,
     Params(id): Params<i64>,
 ) -> laravel::Result<NoContent> {
-    registration::delete(&user, id).await?;
+    crate::delete(&user, id).await?;
 
     Ok(NoContent)
 }
 
-/// `POST /passkeys/login/options`: the options the browser passes to
-/// `navigator.credentials.get` for a login with any of the user's passkeys.
+/// Answers with the options for a passkey login, from [`login_options`](crate::login_options).
+/// It takes no body.
 ///
 /// # Errors
 ///
-/// Fails with a `429` after too many requests from the client, and when the options can't be
-/// built.
+/// Fails as [`login_options`](crate::login_options) does, with a `429` after too many requests
+/// from the client.
 pub async fn login_options(session: Session, request: Request) -> laravel::Result<Json<LoginOptions>> {
-    Ok(Json(login::start(&session, &request).await?))
+    Ok(Json(crate::login_options(&session, &request).await?))
 }
 
-/// `POST /passkeys/login`: verifies the browser's passkey and logs its owner in. The body is
-/// `{ "credential": ..., "remember": false }`.
+/// Verifies the browser's passkey with [`verify_login`](crate::verify_login) and logs its owner
+/// in. The body is `{ "credential": ..., "remember": false }`, and `remember` may be left out.
 ///
 /// A passkey proves both possession of a device and the user's presence or biometrics, so this
 /// login skips the two-factor challenge. Use `login_with_two_factor`, with the `two-factor`
@@ -96,23 +125,23 @@ pub async fn login_options(session: Session, request: Request) -> laravel::Resul
 ///
 /// # Errors
 ///
-/// Fails with [`PasskeyError::Rejected`](crate::PasskeyError::Rejected) when the passkey doesn't
-/// verify, with [`PasskeyError::NoCeremony`](crate::PasskeyError::NoCeremony) without
-/// [`login_options`] first, and with a `429` after too many attempts.
+/// Fails with a `422` when the body isn't of that shape, and as
+/// [`verify_login`](crate::verify_login) does.
 pub async fn login<U: PasskeyUser>(
     auth: Auth<U>,
     session: Session,
     request: Request,
 ) -> laravel::Result<Json<LoginResponse>> {
-    let (user, remember) = login::verify::<U>(&session, &request).await?;
+    let body: PasskeyLogin = request.validate().await?;
+    let user = crate::verify_login::<U>(&session, &request, &body.credential).await?;
 
-    auth.login(&user).remember(remember).await?;
+    auth.login(&user).remember(body.remember).await?;
 
     Ok(Json(LoginResponse::new(false)))
 }
 
-/// `POST /passkeys/login`, for apps that want a two-factor code after a passkey too: users with
-/// two-factor authentication enabled get a pending challenge instead of a session.
+/// Like [`login`], but users with two-factor authentication enabled get a pending challenge
+/// instead of a session.
 ///
 /// # Errors
 ///
@@ -124,14 +153,15 @@ pub async fn login_with_two_factor<U: PasskeyUser + TwoFactorAuthenticatable>(
     session: Session,
     request: Request,
 ) -> laravel::Result<Json<LoginResponse>> {
-    let (user, remember) = login::verify::<U>(&session, &request).await?;
+    let body: PasskeyLogin = request.validate().await?;
+    let user = crate::verify_login::<U>(&session, &request, &body.credential).await?;
 
     if two_factor::is_enabled(&user).await? {
-        two_factor::challenge(&user).remember(remember).start(&session)?;
+        two_factor::challenge(&user).remember(body.remember).start(&session)?;
         return Ok(Json(LoginResponse::new(true)));
     }
 
-    auth.login(&user).remember(remember).await?;
+    auth.login(&user).remember(body.remember).await?;
 
     Ok(Json(LoginResponse::new(false)))
 }

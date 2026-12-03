@@ -6,7 +6,7 @@ use laravel::hash::PasswordHash;
 use laravel::model::{create, model};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel_passkeys::{PasskeyRoutes, PasskeyUser, PasskeysServiceProvider};
+use laravel_passkeys::{PasskeyUser, PasskeysServiceProvider, handlers};
 #[cfg(feature = "two-factor")]
 use laravel_two_factor::{TwoFactorAuthenticatable, TwoFactorServiceProvider};
 use serde_json::Value;
@@ -83,10 +83,40 @@ fn database_url() -> String {
     std::env::var("TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned())
 }
 
+/// Where a test application serves the passkey routes. Every path is the application's choice.
+#[derive(Clone, Copy)]
+pub(crate) struct Paths {
+    pub(crate) registration_options: &'static str,
+    pub(crate) passkeys: &'static str,
+    pub(crate) passkey: &'static str,
+    pub(crate) login_options: &'static str,
+    pub(crate) login: &'static str,
+}
+
+pub(crate) const PATHS: Paths = Paths {
+    registration_options: "/passkeys/options",
+    passkeys: "/passkeys",
+    passkey: "/passkeys/{passkey}",
+    login_options: "/passkeys/login/options",
+    login: "/passkeys/login",
+};
+
+/// Serves the crate's handlers at the paths, as an application registers them.
+pub(crate) fn passkey_routes(route: &mut Router, paths: Paths) {
+    route.middleware(Authenticate).group(|route| {
+        route.post(paths.registration_options, handlers::options::<User>);
+        route.post(paths.passkeys, handlers::store::<User>);
+        route.get(paths.passkeys, handlers::index::<User>);
+        route.delete(paths.passkey, handlers::destroy::<User>);
+    });
+    route.post(paths.login_options, handlers::login_options);
+    route.post(paths.login, handlers::login::<User>);
+}
+
 pub(crate) fn configure() -> ApplicationBuilder {
     base().with_routing(|routing, _| {
         routing.web(|route| {
-            route.passkeys::<User>();
+            passkey_routes(route, PATHS);
             route.get("/whoami", whoami).middleware(Authenticate);
         });
     })
@@ -122,6 +152,7 @@ pub(crate) async fn user(email: &str) -> laravel::Result<User> {
 
 /// A browser with a software authenticator that keeps one passkey, as a phone or laptop would.
 pub(crate) struct Browser {
+    paths: Paths,
     authenticator: SoftPasskey,
     user_handle: Option<String>,
     credential_id: Option<String>,
@@ -129,14 +160,20 @@ pub(crate) struct Browser {
 
 impl Browser {
     pub(crate) fn new() -> Self {
+        Self::at(PATHS)
+    }
+
+    /// A browser for an application that serves the passkey routes at the paths.
+    pub(crate) fn at(paths: Paths) -> Self {
         Self {
+            paths,
             authenticator: SoftPasskey::new(true),
             user_handle: None,
             credential_id: None,
         }
     }
 
-    /// Registers a passkey for the logged-in user, returning the response to `POST /passkeys`.
+    /// Registers a passkey for the logged-in user, returning the response that stored it.
     pub(crate) async fn register(
         &mut self,
         app: &Application,
@@ -144,7 +181,7 @@ impl Browser {
         name: &str,
     ) -> laravel::Result<TestResponse> {
         let options = app
-            .post("/passkeys/options")
+            .post(self.paths.registration_options)
             .acting_as(user)
             .header("accept", "application/json")
             .await;
@@ -152,7 +189,7 @@ impl Browser {
         let credential = self.create(&options.json())?;
 
         Ok(app
-            .post("/passkeys")
+            .post(self.paths.passkeys)
             .acting_as(user)
             .with_cookies_from(&options)
             .json(json!({ "name": name, "credential": credential }))
@@ -170,7 +207,12 @@ impl Browser {
             .authenticator
             .do_registration(origin()?, parsed)
             .map_err(|error| laravel::Error::msg(format!("{error:?}")))?;
-        let credential = serde_json::to_value(credential)?;
+        let mut credential = as_browser_json(serde_json::to_value(credential)?);
+        credential["response"]["transports"] = json!(["usb", "smart-card"]);
+        credential["clientExtensionResults"] = json!({ "credProps": { "rk": true } });
+        credential["response"]["authenticatorData"] = json!(UNREAD);
+        credential["response"]["publicKey"] = json!(UNREAD);
+        credential["response"]["publicKeyAlgorithm"] = json!(-7);
 
         self.user_handle = options["publicKey"]["user"]["id"].as_str().map(str::to_owned);
         self.credential_id = credential["rawId"].as_str().map(str::to_owned);
@@ -181,7 +223,7 @@ impl Browser {
     /// Starts a login and signs its challenge, returning the session's cookies and the credential.
     pub(crate) async fn sign_in(&mut self, app: &Application) -> laravel::Result<(TestResponse, Value)> {
         let options = app
-            .post("/passkeys/login/options")
+            .post(self.paths.login_options)
             .header("accept", "application/json")
             .await;
         options.assert_ok();
@@ -201,22 +243,39 @@ impl Browser {
             .authenticator
             .do_authentication(origin()?, parsed)
             .map_err(|error| laravel::Error::msg(format!("{error:?}")))?;
-        let mut credential = serde_json::to_value(credential)?;
+        let mut credential = as_browser_json(serde_json::to_value(credential)?);
         credential["response"]["userHandle"] = json!(self.user_handle);
 
         Ok(credential)
     }
 
-    /// Logs in with the passkey, returning the response to `POST /passkeys/login`.
+    /// Logs in with the passkey, returning the response to the login.
     pub(crate) async fn log_in(&mut self, app: &Application) -> laravel::Result<TestResponse> {
         let (options, credential) = self.sign_in(app).await?;
 
         Ok(app
-            .post("/passkeys/login")
+            .post(self.paths.login)
             .with_cookies_from(&options)
             .json(json!({ "credential": credential }))
             .await)
     }
+}
+
+/// Base64url for fields of `toJSON()`'s output that the server doesn't read.
+const UNREAD: &str = "AAAA";
+
+/// Reshapes `webauthn-rs`'s serialization of a credential into what a browser's
+/// `PublicKeyCredential.toJSON()` returns: the extension results under their spec name, and the
+/// authenticator's attachment.
+fn as_browser_json(mut credential: Value) -> Value {
+    let results = credential
+        .as_object_mut()
+        .and_then(|credential| credential.remove("extensions"))
+        .unwrap_or_else(|| json!({}));
+    credential["clientExtensionResults"] = results;
+    credential["authenticatorAttachment"] = json!("cross-platform");
+
+    credential
 }
 
 fn origin() -> laravel::Result<Url> {

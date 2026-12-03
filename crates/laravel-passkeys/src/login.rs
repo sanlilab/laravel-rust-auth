@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::http::Request;
 use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
@@ -14,7 +15,7 @@ use crate::user::PasskeyUser;
 const AUTHENTICATION: &str = "passkeys.authentication";
 
 /// The options the browser passes to `navigator.credentials.get` to log in with a passkey, from
-/// [`handlers::login_options`](crate::handlers::login_options).
+/// [`login_options`].
 ///
 /// It serializes as the JSON form of WebAuthn's `CredentialRequestOptions`:
 /// `{ "publicKey": { "challenge": ..., ... }, "mediation": "conditional" }`, with binary fields in
@@ -22,6 +23,16 @@ const AUTHENTICATION: &str = "passkeys.authentication";
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
 pub struct LoginOptions(RequestChallengeResponse);
+
+/// A passkey's answer to a login, for [`verify_login`]: the JSON that `toJSON()` returns for the
+/// `PublicKeyCredential` from `navigator.credentials.get`, with binary fields in base64url.
+///
+/// It deserializes from that JSON, and works as a field of a `#[laravel::input]` struct, so
+/// `Valid<T>` and `Json<T>` read it from a request body. A credential that isn't that JSON fails
+/// to deserialize.
+#[derive(Debug, Clone, Serialize, Deserialize, db::Json)]
+#[serde(transparent)]
+pub struct LoginCredential(PublicKeyCredential);
 
 /// Where the browser goes after a passkey login.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -52,16 +63,19 @@ impl LoginResponse {
     }
 }
 
-/// The body of `POST /passkeys/login`: `{ "credential": ..., "remember": false }`.
-#[derive(Deserialize)]
-struct PasskeyLogin {
-    credential: PublicKeyCredential,
-    #[serde(default)]
-    remember: bool,
-}
-
-/// Starts a login with any of the user's passkeys, keeping the ceremony for the session.
-pub(crate) async fn start(session: &Session, request: &Request) -> laravel::Result<LoginOptions> {
+/// Starts a login with any of the user's passkeys: the options the browser passes to
+/// `navigator.credentials.get`.
+///
+/// The ceremony waits five minutes for [`verify_login`], for this session. Asking again replaces
+/// the session's earlier login. Each call counts against the client's
+/// `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE`, by `request.ip()`, before anything is stored.
+///
+/// # Errors
+///
+/// Fails with the framework's [`TooManyAttempts`](laravel::rate_limit::TooManyAttempts), a `429`,
+/// once the client has used up its limit, and with [`PasskeyError::Configuration`] when the
+/// options can't be built.
+pub async fn login_options(session: &Session, request: &Request) -> laravel::Result<LoginOptions> {
     let per_minute = laravel::config().section::<PasskeysConfig>().login_options_per_minute;
     rate_limit::attempt(
         &format!("passkeys:login-options:{}", request.ip()),
@@ -80,20 +94,38 @@ pub(crate) async fn start(session: &Session, request: &Request) -> laravel::Resu
     Ok(LoginOptions(options))
 }
 
-/// Verifies the browser's passkey against the session's ceremony, returning its owner and
-/// whether to remember them. A verified passkey starts the client's attempts over.
-pub(crate) async fn verify<U: PasskeyUser>(session: &Session, request: &Request) -> laravel::Result<(U, bool)> {
+/// Verifies a passkey's answer to the session's login, and returns its owner without logging them in.
+///
+/// Log them in with `auth.login`, start a two-factor challenge, or refuse them: what follows is the
+/// application's choice.
+///
+/// Each call counts against the client's `PASSKEYS_ATTEMPTS_PER_MINUTE`, by `request.ip()`,
+/// before anything is checked, and a verified passkey starts the count over. The passkey must
+/// belong to a user of type `U` under the user handle the answer names, and its signature
+/// counter must rise for authenticators that keep one.
+///
+/// # Errors
+///
+/// Fails with the framework's [`TooManyAttempts`](laravel::rate_limit::TooManyAttempts), a `429`,
+/// once the client has used up its attempts. Any other answer uses the ceremony up, and fails with
+/// [`PasskeyError::NoCeremony`] when the session has no login from [`login_options`], and with
+/// [`PasskeyError::Rejected`] when the passkey doesn't verify or `find_for_passkey` returns no
+/// owner.
+pub async fn verify_login<U: PasskeyUser>(
+    session: &Session,
+    request: &Request,
+    credential: &LoginCredential,
+) -> laravel::Result<U> {
     let per_minute = laravel::config().section::<PasskeysConfig>().attempts_per_minute;
     let attempts = format!("passkeys:login:{}", request.ip());
     rate_limit::attempt(&attempts, Limit::per_minute(per_minute)).await??;
 
-    let body: PasskeyLogin = crate::body::read(request)?;
     let state: DiscoverableAuthentication = ceremony::finish(session, AUTHENTICATION).await?;
     let relying_party = laravel::resolve::<RelyingParty>().await?;
 
     let (user_handle, credential_id) = relying_party
         .0
-        .identify_discoverable_authentication(&body.credential)
+        .identify_discoverable_authentication(&credential.0)
         .map_err(PasskeyError::rejected)?;
     let stored = StoredPasskey::find_credential(credential_id)
         .await?
@@ -102,7 +134,7 @@ pub(crate) async fn verify<U: PasskeyUser>(session: &Session, request: &Request)
 
     let result = relying_party
         .0
-        .finish_discoverable_authentication_v2(&body.credential, state, &stored.credential.0)
+        .finish_discoverable_authentication_v2(&credential.0, state, &stored.credential.0)
         .map_err(PasskeyError::rejected)?;
 
     let owner = owner_from_key(&stored.authenticatable_id).ok_or(PasskeyError::Rejected(None))?;
@@ -110,5 +142,5 @@ pub(crate) async fn verify<U: PasskeyUser>(session: &Session, request: &Request)
     stored.record_use(result.counter()).await?;
     rate_limit::clear(&attempts).await?;
 
-    Ok((user, body.remember))
+    Ok(user)
 }

@@ -80,6 +80,8 @@ const { redirect } = await loginWithPasskey({ remember: true });
 window.location.assign(redirect);
 ```
 
+The routes are thin handlers over four functions, `registration_options`, `register`, `login_options`, and `verify_login`, which your own handlers may call instead. `verify_login` returns the passkey's owner without logging them in, so your handler decides what follows.
+
 A passkey login skips the [`laravel-two-factor`](https://crates.io/crates/laravel-two-factor) challenge, because the authenticator already checked the user's biometric or PIN. The `two-factor` feature asks for the code after a passkey too.
 
 ## Documentation
@@ -87,8 +89,8 @@ A passkey login skips the [`laravel-two-factor`](https://crates.io/crates/larave
 The guides cover every option, error, and limit. They ship inside the crate, in its `docs/` directory, so the copy in your Cargo registry matches the version in your `Cargo.lock`.
 
 - [Installation and Configuration](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/installation.md): your user type, the routes, the table, the relying party, the `PASSKEYS_*` variables, and the cache store.
-- [Registering Passkeys](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/registering.md): the options, the request, what is stored, errors, and password confirmation.
-- [Logging In](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/login.md): the options, what a login checks, the response, and errors.
+- [Registering Passkeys](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/registering.md): `registration_options` and `register`, the options, the request, what is stored, errors, and password confirmation.
+- [Logging In](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/login.md): `login_options` and `verify_login`, the options, what a login checks, the response, and errors.
 - [Managing Passkeys](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/managing.md): listing and deleting, a settings page of your own, middleware, and registering the handlers yourself.
 - [The Browser Package](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/javascript.md): `registerPasskey`, `loginWithPasskey`, autofill, CSRF, and errors.
 - [Passkeys and Two-Factor Authentication](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-passkeys/docs/two-factor.md): the `two-factor` feature and `passkeys_with_two_factor`.

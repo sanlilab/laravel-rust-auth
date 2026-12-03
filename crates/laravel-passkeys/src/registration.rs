@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
@@ -14,13 +15,23 @@ const REGISTRATION: &str = "passkeys.registration";
 const NAME_LIMIT: usize = 255;
 
 /// The options the browser passes to `navigator.credentials.create` to register a passkey, from
-/// [`handlers::options`](crate::handlers::options).
+/// [`registration_options`].
 ///
 /// It serializes as the JSON form of WebAuthn's `CredentialCreationOptions`:
 /// `{ "publicKey": { "challenge": ..., "user": ..., ... } }`, with binary fields in base64url.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
 pub struct RegistrationOptions(CreationChallengeResponse);
+
+/// A new passkey as the browser created it, for [`register`]: the JSON that `toJSON()` returns for
+/// the `PublicKeyCredential` from `navigator.credentials.create`, with binary fields in base64url.
+///
+/// It deserializes from that JSON, and works as a field of a `#[laravel::input]` struct, so
+/// `Valid<T>` and `Json<T>` read it from a request body. A credential that isn't that JSON fails
+/// to deserialize.
+#[derive(Debug, Clone, Serialize, Deserialize, db::Json)]
+#[serde(transparent)]
+pub struct RegistrationCredential(RegisterPublicKeyCredential);
 
 /// A registration waiting for the browser's answer, for the user who asked for its options.
 #[derive(Serialize, Deserialize)]
@@ -37,16 +48,17 @@ impl PendingRegistration {
     }
 }
 
-/// The body of `POST /passkeys`: `{ "name": "...", "credential": ... }`.
-#[derive(Deserialize)]
-pub(crate) struct NewPasskey {
-    #[serde(default)]
-    name: Option<String>,
-    credential: RegisterPublicKeyCredential,
-}
-
-/// Starts registering a passkey for the user, keeping the ceremony for the session.
-pub(crate) async fn start<U: PasskeyUser>(user: &U, session: &Session) -> laravel::Result<RegistrationOptions> {
+/// Starts registering a passkey for the user: the options the browser passes to
+/// `navigator.credentials.create`.
+///
+/// The ceremony waits five minutes for [`register`], for this session and this user only. Asking
+/// again replaces the session's earlier registration.
+///
+/// # Errors
+///
+/// Fails when the user's passkeys can't be loaded, and with
+/// [`PasskeyError::Configuration`] when the options can't be built.
+pub async fn registration_options<U: PasskeyUser>(user: &U, session: &Session) -> laravel::Result<RegistrationOptions> {
     let relying_party = laravel::resolve::<RelyingParty>().await?;
     let existing = StoredPasskey::of(user).await?;
     let user_handle = match existing.first() {
@@ -84,13 +96,23 @@ pub(crate) async fn start<U: PasskeyUser>(user: &U, session: &Session) -> larave
     Ok(RegistrationOptions(options))
 }
 
-/// Verifies the browser's new credential against the session's ceremony and stores it.
-pub(crate) async fn finish<U: PasskeyUser>(
+/// Verifies the browser's new credential against the session's registration, and stores it as
+/// the user's passkey under `name`. The name is trimmed, and a blank one becomes `Passkey`.
+///
+/// # Errors
+///
+/// A name over 255 characters fails validation on `name` and leaves the ceremony open. Any other
+/// answer uses the ceremony up, and fails with [`PasskeyError::NoCeremony`] when the session has
+/// no registration from [`registration_options`] for this user, with
+/// [`PasskeyError::Rejected`] when the credential doesn't verify, and with
+/// [`PasskeyError::AlreadyRegistered`] when it's already stored.
+pub async fn register<U: PasskeyUser>(
     user: &U,
     session: &Session,
-    new: NewPasskey,
+    name: &str,
+    credential: &RegistrationCredential,
 ) -> laravel::Result<RegisteredPasskey> {
-    let name = passkey_name(new.name)?;
+    let name = passkey_name(name)?;
     let pending: PendingRegistration = ceremony::finish(session, REGISTRATION).await?;
     if !pending.belongs_to(user)? {
         return Err(PasskeyError::NoCeremony.into());
@@ -99,7 +121,7 @@ pub(crate) async fn finish<U: PasskeyUser>(
 
     let passkey = relying_party
         .0
-        .finish_passkey_registration(&new.credential, &pending.state)
+        .finish_passkey_registration(&credential.0, &pending.state)
         .map_err(PasskeyError::rejected)?;
     if StoredPasskey::find_credential(passkey.cred_id()).await?.is_some() {
         return Err(PasskeyError::AlreadyRegistered.into());
@@ -134,9 +156,11 @@ pub async fn delete<U: PasskeyUser>(user: &U, id: i64) -> laravel::Result<()> {
     passkey.delete().await
 }
 
-fn passkey_name(name: Option<String>) -> laravel::Result<String> {
-    let name = name.map(|name| name.trim().to_owned()).filter(|name| !name.is_empty());
-    let name = name.unwrap_or_else(|| "Passkey".to_owned());
+fn passkey_name(name: &str) -> laravel::Result<String> {
+    let name = match name.trim() {
+        "" => "Passkey",
+        name => name,
+    };
     if name.chars().count() > NAME_LIMIT {
         return Err(InvalidInput::new()
             .with(
@@ -146,5 +170,5 @@ fn passkey_name(name: Option<String>) -> laravel::Result<String> {
             .into());
     }
 
-    Ok(name)
+    Ok(name.to_owned())
 }

@@ -1,6 +1,7 @@
 # Registering Passkeys
 
 - [Introduction](#introduction)
+- [Registering from your own handlers](#registering-from-your-own-handlers)
 - [The registration options](#the-registration-options)
 - [Storing the passkey](#storing-the-passkey)
     - [The name](#the-name)
@@ -18,6 +19,61 @@ A logged-in user registers a passkey in three steps, which `registerPasskey` fro
 3. The browser posts the result to `POST /passkeys`, and the server verifies it and stores the public key.
 
 Both routes need a logged-in user. A guest gets the framework's unauthenticated response: a `401` for a request that expects JSON, or a redirect to the login page.
+
+<a name="registering-from-your-own-handlers"></a>
+## Registering from your own handlers
+
+The routes are thin handlers over two functions, which your own handlers may call instead, at any path and around any work of your own:
+
+- `laravel_passkeys::registration_options(&user, &session)` starts a registration for the user, and returns the `RegistrationOptions` to send to the browser.
+- `laravel_passkeys::register(&user, &session, name, &credential)` verifies the browser's answer against that registration, stores the passkey under `name`, and returns the `RegisteredPasskey`.
+
+`RegistrationCredential` is the browser's answer. It deserializes from the credential's JSON and works as a field of a `#[laravel::input]` struct, so `Valid<T>` reads it from the request body with your other fields:
+
+```rust
+# mod app {
+# use laravel::auth::{Authenticatable, RememberToken};
+# use laravel::hash::PasswordHash;
+# use laravel::model::model;
+# #[model]
+# #[derive(Authenticatable)]
+# pub struct User { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
+# impl laravel_passkeys::PasskeyUser for User {
+#     const PASSKEY_TYPE: &'static str = "user";
+#     fn passkey_username(&self) -> String { self.email.clone() }
+#     async fn find_for_passkey(id: i64) -> laravel::Result<Option<Self>> { Self::find(id).await }
+# }
+# }
+# use app::User;
+use laravel::http::Created;
+use laravel::prelude::*;
+use laravel_passkeys::{RegisteredPasskey, RegistrationCredential, RegistrationOptions};
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NewPasskey {
+    #[validate(required, max_length(100))]
+    name: String,
+    credential: RegistrationCredential,
+}
+
+pub async fn options(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Json<RegistrationOptions>> {
+    Ok(Json(laravel_passkeys::registration_options(&user, &session).await?))
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    Valid(form): Valid<NewPasskey>,
+) -> laravel::Result<Created<RegisteredPasskey>> {
+    let passkey = laravel_passkeys::register(&user, &session, &form.name, &form.credential).await?;
+    // Notify the user that a passkey was added...
+
+    Ok(Created(passkey))
+}
+```
+
+A credential that isn't WebAuthn's JSON fails validation on its fields, such as `credential.rawId`, before `register` runs. Everything else this guide describes holds whichever handlers call the functions: the ceremony works once, belongs to one session and one user, and checks the name.
 
 <a name="the-registration-options"></a>
 ## The registration options
@@ -51,7 +107,7 @@ The browser posts the new credential to `POST /passkeys` as JSON:
 }
 ```
 
-`credential` is the `PublicKeyCredential` that `navigator.credentials.create` returned, with its binary fields in base64url. The server takes the ceremony's state out of the cache, checks that the same user asked for the options, and verifies the credential with `webauthn-rs`: the challenge, the origin, the relying party ID, and user verification. It doesn't ask for or check an attestation of the authenticator's make. Then it stores the passkey.
+`credential` is the `PublicKeyCredential` that `navigator.credentials.create` returned, as its `toJSON()` serializes it, with binary fields in base64url. `name` may be left out. The server takes the ceremony's state out of the cache, checks that the same user asked for the options, and verifies the credential with `webauthn-rs`: the challenge, the origin, the relying party ID, and user verification. It doesn't ask for or check an attestation of the authenticator's make. Then it stores the passkey.
 
 <a name="the-name"></a>
 ### The name
@@ -78,13 +134,13 @@ A stored passkey answers `201 Created` with the passkey as JSON:
 | --- | --- | --- |
 | `401` | | No user is logged in |
 | `422` | Validation error on `name` | The name is over 255 characters |
-| `422` | `the request body is invalid: ...` | The body isn't JSON of the shape above |
+| `422` | Validation error on `credential` or one of its fields | The body has no `credential`, or it isn't WebAuthn's JSON |
 | `422` | `PasskeyError::NoCeremony` | There's no registration waiting for this session and user: the options were never requested, already used, expired, or requested by another user. Ask for new options |
 | `422` | `PasskeyError::Rejected` | The credential didn't verify, such as a wrong challenge or origin, or no user verification. The error's source holds `webauthn-rs`'s reason |
 | `409` | `PasskeyError::AlreadyRegistered` | The credential is already stored, for this user or another |
 | `500` | `PasskeyError::Configuration` | `webauthn-rs` couldn't build the options |
 
-An answer that gets past the name and the body's shape uses the ceremony up, even when it fails to verify, so the browser asks for new options before it tries again. The browser package does so on every call.
+An answer that gets past validation and the name uses the ceremony up, even when it fails to verify, so the browser asks for new options before it tries again. The browser package does so on every call.
 
 `PasskeyError` is `#[non_exhaustive]`, so a `match` on it needs a `_` arm.
 

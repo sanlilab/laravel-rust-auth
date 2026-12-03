@@ -229,18 +229,37 @@ async fn a_client_asking_for_login_options_too_often_is_throttled_before_anythin
     Ok(())
 }
 
+/// Answers without the session that asked for options, so every attempt fails after it's counted.
 #[laravel::test(app = common::create)]
 async fn passkey_logins_are_throttled(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await?.assert_created();
+    let (_, credential) = browser.sign_in(&app).await?;
+    let answer = || app.post("/passkeys/login").json(json!({ "credential": credential }));
+
     for _ in 0..10 {
-        app.post("/passkeys/login").json(json!({})).await.assert_unprocessable();
+        answer()
+            .await
+            .assert_unprocessable()
+            .assert_error_where(|error: &PasskeyError| matches!(error, PasskeyError::NoCeremony));
     }
 
-    app.post("/passkeys/login")
-        .json(json!({}))
+    answer()
         .await
-        .assert_too_many_requests();
+        .assert_too_many_requests()
+        .assert_error::<TooManyAttempts>();
 
     Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_login_without_a_credential_fails_validation(app: Application) {
+    app.post("/passkeys/login")
+        .header("accept", "application/json")
+        .json(json!({ "remember": true }))
+        .await
+        .assert_invalid(&["credential"]);
 }
 
 fn two_attempts_a_minute() -> Application {

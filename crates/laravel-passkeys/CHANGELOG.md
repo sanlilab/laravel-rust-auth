@@ -2,6 +2,17 @@
 
 Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.2.0 (unreleased)
+
+### Added
+
+- The ceremonies are public functions, which an application calls from handlers of its own: `registration_options(&user, &session)` and `register(&user, &session, name, &credential)` register a passkey, and `login_options(&session, &request)` and `verify_login::<U>(&session, &request, &credential)` verify a login and return the passkey's owner without logging them in. The single-use ceremony, the one pending ceremony per session, both login rate limits, the user handle check and the signature counter live in these functions, so they hold whichever handler calls them.
+- `RegistrationCredential` and `LoginCredential` are the browser's answers. They deserialize from the JSON that `PublicKeyCredential.toJSON()` returns, and work as fields of a `#[laravel::input]` struct, so `Valid<T>`, `ValidRequest<T>` and `Json<T>` read them with the application's other fields.
+
+### Changed
+
+- The handlers in `handlers` are thin wrappers over those functions. A login or registration body without a valid `credential` now fails validation on `credential` or its fields, instead of with `the request body is invalid`, and a login body that fails validation no longer counts against `PASSKEYS_ATTEMPTS_PER_MINUTE`.
+
 ## 0.1.0 (2026-12-03)
 
 The first release.

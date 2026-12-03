@@ -1,7 +1,6 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-mod body;
 mod ceremony;
 mod config;
 mod credential;
@@ -17,9 +16,11 @@ mod user;
 pub use self::config::PasskeysConfig;
 pub use self::credential::RegisteredPasskey;
 pub use self::error::PasskeyError;
-pub use self::login::{LoginOptions, LoginResponse};
+pub use self::login::{LoginCredential, LoginOptions, LoginResponse, login_options, verify_login};
 pub use self::provider::PasskeysServiceProvider;
-pub use self::registration::{RegistrationOptions, delete, passkeys};
+pub use self::registration::{
+    RegistrationCredential, RegistrationOptions, delete, passkeys, register, registration_options,
+};
 pub use self::routes::{PasskeyRoutes, PendingPasskeyRoutes};
 pub use self::user::PasskeyUser;
 
@@ -59,8 +60,10 @@ mod tests {
 
     #[test]
     fn public_types_are_send_and_sync() {
+        assert_send_sync::<LoginCredential>();
         assert_send_sync::<LoginOptions>();
         assert_send_sync::<LoginResponse>();
+        assert_send_sync::<RegistrationCredential>();
         assert_send_sync::<RegistrationOptions>();
         assert_send_sync::<PasskeyError>();
         assert_send_sync::<RegisteredPasskey>();

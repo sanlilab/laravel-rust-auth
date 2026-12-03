@@ -145,7 +145,7 @@ pub fn routes(route: &mut Router) {
 
 The routes are then `/account/passkeys/options`, `/account/passkeys/login`, and so on, and the browser package takes `{ prefix: "/account/passkeys" }`.
 
-The handlers are public in `laravel_passkeys::handlers`, generic over your user type, so you can also register each one yourself, under any path and with any middleware. Register `options`, `store`, `index`, and `destroy` behind `Authenticate`, and all six in your `web` routes. A handler of your own can call one and add to it, such as recording a passkey login:
+The handlers are public in `laravel_passkeys::handlers`, generic over your user type, so you can also register each one yourself, under any path and with any middleware. Register `options`, `store`, `index`, and `destroy` behind `Authenticate`, and all six in your `web` routes:
 
 ```rust
 # mod app {
@@ -162,16 +162,9 @@ The handlers are public in `laravel_passkeys::handlers`, generic over your user 
 # }
 # }
 # use app::User;
-use laravel::auth::{Auth, Authenticate};
+use laravel::auth::Authenticate;
 use laravel::prelude::*;
-use laravel_passkeys::{LoginResponse, handlers};
-
-pub async fn login(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Json<LoginResponse>> {
-    let response = handlers::login::<User>(auth, session, request).await?;
-    // The user is logged in: record the login...
-
-    Ok(response)
-}
+use laravel_passkeys::handlers;
 
 pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
@@ -181,8 +174,10 @@ pub fn routes(route: &mut Router) {
         route.delete("/passkeys/{passkey}", handlers::destroy::<User>);
     });
     route.post("/passkeys/login/options", handlers::login_options);
-    route.post("/passkeys/login", login);
+    route.post("/passkeys/login", handlers::login::<User>);
 }
 ```
+
+Each handler only reads the request, calls one of the crate's functions, and answers. To add work of your own, such as recording a passkey login, write the handler around the function instead, as [Registering Passkeys](registering.md#registering-from-your-own-handlers) and [Logging In](login.md#verifying-a-login-in-your-own-handler) show.
 
 Laravel for Rust names a route by its handler, as `route:list` shows, so the route Laravel calls `passkeys.index` is `laravel_passkeys::handlers::index`, and `passkeys.login.options` is `handlers::login_options`. Link to one with `route!`, such as `route!(laravel_passkeys::handlers::index::<User>)`.

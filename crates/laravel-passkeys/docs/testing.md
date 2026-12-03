@@ -125,7 +125,7 @@ impl Browser {
             .await
     }
 
-    fn create(&mut self, options: &Value) -> Value {
+    pub fn create(&mut self, options: &Value) -> Value {
         self.user_handle = options["publicKey"]["user"]["id"].as_str().map(str::to_owned);
         let mut plain = options.clone();
         plain["publicKey"]["authenticatorSelection"]["requireResidentKey"] = json!(false);
@@ -137,7 +137,7 @@ impl Browser {
         credential
     }
 
-    fn get(&mut self, options: &Value) -> Value {
+    pub fn get(&mut self, options: &Value) -> Value {
         let mut options = options.clone();
         options["publicKey"]["allowCredentials"] = json!([{ "type": "public-key", "id": self.credential_id }]);
         let options: RequestChallengeResponse = serde_json::from_value(options).unwrap();
@@ -218,18 +218,28 @@ With the [`two-factor` feature](two-factor.md), the same helper tests a login th
 <a name="testing-throttling"></a>
 ## Testing throttling
 
-The login's rate limit counts every request before it reads the body, and only a successful login starts it over, so a test can spend it with empty bodies:
+The login's rate limit counts every answer before it checks anything, and only a successful login starts it over. An answer sent without the session that asked for options fails with `PasskeyError::NoCeremony` after it's counted, so a test can spend the limit with one signed credential:
 
 ```rust
+use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn passkey_logins_are_throttled(app: Application) {
+async fn passkey_logins_are_throttled(app: Application) -> laravel::Result<()> {
+    let user = create!(User { email: "taylor@laravel.com", password: "password" }).await?;
+    let mut browser = Browser::new();
+    browser.register(&app, &user, "MacBook").await.assert_created();
+    let options = app.post("/passkeys/login/options").header("accept", "application/json").await;
+    let credential = browser.get(&options.json());
+    let answer = || app.post("/passkeys/login").json(json!({ "credential": credential }));
+
     for _ in 0..10 {
-        app.post("/passkeys/login").json(json!({})).await.assert_unprocessable();
+        answer().await.assert_unprocessable();
     }
 
-    app.post("/passkeys/login").json(json!({})).await.assert_too_many_requests();
+    answer().await.assert_too_many_requests();
+
+    Ok(())
 }
 ```
 

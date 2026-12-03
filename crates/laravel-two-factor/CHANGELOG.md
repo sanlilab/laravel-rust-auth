@@ -2,6 +2,26 @@
 
 Notable changes to `laravel-two-factor`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.2.0 (unreleased)
+
+### Breaking
+
+- The crate registers no routes. `TwoFactorRoutes`, `PendingTwoFactorRoutes` and the `POST /two-factor-challenge` route they added are gone. Serve `handlers::login` at a path of your own, or write your own handler around `ChallengeAnswer::from_request` and `pass_challenge`:
+
+  ```rust,ignore
+  // 0.1
+  use laravel_two_factor::TwoFactorRoutes;
+  route.two_factor_challenge::<User>().middleware(Throttle::per_minute(10));
+
+  // 0.2
+  use laravel_two_factor::handlers;
+  route
+      .post("/two-factor-challenge", handlers::login::<User>)
+      .middleware(Throttle::per_minute(10));
+  ```
+
+`TWO_FACTOR_REDIRECT` stays: it's the page of the application that `handlers::login` sends a browser to after the challenge, as Fortify's `home` is.
+
 ## 0.1.0 (2026-12-03)
 
 The first release.

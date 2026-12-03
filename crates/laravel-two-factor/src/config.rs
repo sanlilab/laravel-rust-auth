@@ -33,7 +33,8 @@ pub struct TwoFactorConfig {
     #[env("TWO_FACTOR_ATTEMPTS_PER_MINUTE", default = 5)]
     pub attempts_per_minute: u32,
 
-    /// Where the challenge route sends users after they pass the challenge.
+    /// Where [`handlers::login`](crate::handlers::login) sends a browser after the user passes the
+    /// challenge, such as your dashboard. A page of the application, as Fortify's `home` is.
     #[env("TWO_FACTOR_REDIRECT", default = "/")]
     pub redirect: String,
 }

@@ -8,7 +8,6 @@ pub mod handlers;
 mod provider;
 mod qr;
 mod required;
-mod routes;
 mod secret;
 mod setup;
 mod totp;
@@ -19,7 +18,6 @@ pub use self::config::TwoFactorConfig;
 pub use self::error::TwoFactorError;
 pub use self::provider::TwoFactorServiceProvider;
 pub use self::required::Required;
-pub use self::routes::{PendingTwoFactorRoutes, TwoFactorRoutes};
 pub use self::secret::{RecoveryCode, SetupKey};
 pub use self::setup::{
     Setup, confirm, disable, enable, is_enabled, regenerate_recovery_codes, remaining_recovery_codes,

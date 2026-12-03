@@ -46,12 +46,12 @@ Your user type implements `TwoFactorAuthenticatable` from `laravel-two-factor` a
 use laravel::prelude::*;
 use laravel_passkeys::PasskeyRoutes;
 # #[cfg(feature = "two-factor")]
-use laravel_two_factor::TwoFactorRoutes;
+use laravel_two_factor::handlers;
 
 # #[cfg(feature = "two-factor")]
 pub fn routes(route: &mut Router) {
     route.passkeys_with_two_factor::<User>();
-    route.two_factor_challenge::<User>();
+    route.post("/two-factor-challenge", handlers::login::<User>);
 }
 ```
 

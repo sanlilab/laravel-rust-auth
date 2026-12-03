@@ -9,7 +9,7 @@ mod common;
 use laravel::auth::Authenticate;
 use laravel::testing::prelude::*;
 use laravel_passkeys::PasskeyRoutes;
-use laravel_two_factor::{self as two_factor, TwoFactorRoutes};
+use laravel_two_factor::{self as two_factor, handlers};
 
 use common::{Browser, User, user};
 
@@ -18,7 +18,7 @@ fn with_two_factor() -> Application {
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.passkeys_with_two_factor::<User>();
-                route.two_factor_challenge::<User>();
+                route.post("/two-factor-challenge", handlers::login::<User>);
                 route.get("/whoami", common::whoami).middleware(Authenticate);
             });
         })

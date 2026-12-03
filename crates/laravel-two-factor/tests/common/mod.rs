@@ -4,12 +4,11 @@
 use laravel::auth::{Auth, Authenticatable, Authenticate, RememberToken};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::{Password, PasswordHash};
-use laravel::http::middleware::Throttle;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::validation::invalid;
 use laravel_two_factor::{
-    self as two_factor, Required, Setup, TwoFactorAuthenticatable, TwoFactorRoutes, TwoFactorServiceProvider,
+    self as two_factor, Required, Setup, TwoFactorAuthenticatable, TwoFactorServiceProvider, handlers,
 };
 
 #[model]
@@ -59,7 +58,8 @@ async fn login(auth: Auth<User>, session: Session, Valid(form): Valid<LoginForm>
     Ok(Redirect::to("/"))
 }
 
-pub(crate) fn configure() -> ApplicationBuilder {
+/// The application without routes.
+pub(crate) fn base() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database_url())
@@ -70,25 +70,23 @@ pub(crate) fn configure() -> ApplicationBuilder {
         .with_auth(|auth, _| {
             auth.session::<laravel::model::Users<User>>();
         })
-        .with_routing(|routing, _| {
-            routing.web(|route| {
-                route.post("/login", login);
-                route.two_factor_challenge::<User>();
-                route.prefix("/throttled").group(|route| {
-                    route
-                        .two_factor_challenge::<User>()
-                        .middleware(Throttle::per_minute(1).bucket("challenge"));
-                });
-                route.get("/dashboard", async || "dashboard").middleware(Authenticate);
-                route
-                    .get("/admin", async || "admin")
-                    .middleware((Authenticate, Required::<User>::new()));
-                route
-                    .get("/billing", async || "billing")
-                    .middleware((Authenticate, Required::<User>::new().redirect_to("/settings/security")));
-            });
-        })
         .refresh_database()
+}
+
+pub(crate) fn configure() -> ApplicationBuilder {
+    base().with_routing(|routing, _| {
+        routing.web(|route| {
+            route.post("/login", login);
+            route.post("/two-factor-challenge", handlers::login::<User>);
+            route.get("/dashboard", async || "dashboard").middleware(Authenticate);
+            route
+                .get("/admin", async || "admin")
+                .middleware((Authenticate, Required::<User>::new()));
+            route
+                .get("/billing", async || "billing")
+                .middleware((Authenticate, Required::<User>::new().redirect_to("/settings/security")));
+        });
+    })
 }
 
 /// In-memory SQLite, unless `TEST_DATABASE_URL` names a PostgreSQL or MySQL database to copy for

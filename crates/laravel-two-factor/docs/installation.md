@@ -87,7 +87,7 @@ Application::configure().with_providers(|providers| {
 });
 ```
 
-The provider registers the [configuration](configuration.md) and the migrations, and [checks the settings](configuration.md#checks-at-boot) when the application boots. It registers no routes: the challenge route is opt-in, as [The Login Challenge](challenge.md#the-challenge-route) shows.
+The provider registers the [configuration](configuration.md) and the migrations, and [checks the settings](configuration.md#checks-at-boot) when the application boots. It registers no routes: every route is your application's, at the paths you choose, as [The Login Challenge](challenge.md#the-challenge-route) shows.
 
 <a name="running-the-migrations"></a>
 ### Running the migrations
@@ -112,14 +112,14 @@ They create two tables. `two_factor_credentials` holds one row per user who has 
 <a name="what-your-application-builds"></a>
 ## What your application builds
 
-The crate gives you functions, a route, and a middleware. The pages are yours:
+The crate gives you functions, an optional handler for the challenge, and a middleware. The routes and the pages are yours:
 
 1. A settings section where the user turns two-factor authentication on and off: it calls [`enable`, `confirm`, and `disable`](enabling.md).
 2. Your login handler, which checks the password and, for a user with two-factor authentication, [starts a challenge](challenge.md#starting-a-challenge) instead of logging them in.
-3. A challenge page with a form for the code or a recovery code, which posts to the [challenge route](challenge.md#the-challenge-route).
+3. A challenge page with a form for the code or a recovery code, and the [challenge route](challenge.md#the-challenge-route) it posts to.
 4. A way to show and regenerate [recovery codes](recovery-codes.md).
 
-Optionally, the [`Required` middleware](enabling.md#requiring-two-factor-authentication) keeps users without two-factor authentication out of some routes. With the `two-factor` feature of `laravel-passkeys`, a passkey login can ask for the code too.
+Optionally, the [`Required` middleware](enabling.md#requiring-two-factor-authentication) keeps users without two-factor authentication out of some routes. A passkey login from `laravel-passkeys` can ask for the code too, as that crate's two-factor guide shows.
 
 <a name="before-you-deploy"></a>
 ## Before you deploy

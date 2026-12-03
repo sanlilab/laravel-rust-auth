@@ -28,8 +28,8 @@ pub struct Challenge {
 /// Starts the second step of a login, for a user whose password was correct.
 ///
 /// Call it in your login handler instead of logging the user in, then send them to your
-/// challenge page. The user is logged in once they pass the challenge, such as through the
-/// route [`TwoFactorRoutes::two_factor_challenge`](crate::TwoFactorRoutes::two_factor_challenge) adds.
+/// challenge page. The user is logged in once they pass the challenge, through [`pass_challenge`]
+/// in your challenge route, or [`handlers::login`](crate::handlers::login) served there.
 ///
 /// ```no_run
 /// # use laravel::prelude::*;

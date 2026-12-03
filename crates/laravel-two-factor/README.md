@@ -60,7 +60,7 @@ Then run `laravel migrate` to create the `two_factor_credentials` and `two_facto
 
 ## Example
 
-A settings page turns it on with `enable` and `confirm`. Your login handler checks the password and, for a user with two-factor authentication, starts a challenge instead of logging them in. The challenge route takes the code:
+The crate is a set of functions your handlers call, and it registers no routes. A settings page turns it on with `enable` and `confirm`. Your login handler checks the password and, for a user with two-factor authentication, starts a challenge instead of logging them in. Your challenge route takes the code, here through the crate's optional handler, `handlers::login`, which calls `pass_challenge`. The paths are your application's choice:
 
 ```rust
 # mod app {
@@ -81,7 +81,7 @@ use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::invalid;
-use laravel_two_factor::{self as two_factor, TwoFactorRoutes};
+use laravel_two_factor::{self as two_factor, handlers};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -110,8 +110,8 @@ pub async fn login(auth: Auth<User>, session: Session, Valid(form): Valid<Login>
 
 pub fn routes(route: &mut Router) {
     route.post("/login", login);
-    // POST /two-factor-challenge with a `code` or a `recovery_code`.
-    route.two_factor_challenge::<User>();
+    // Takes a `code` or a `recovery_code`, and logs the user in.
+    route.post("/two-factor-challenge", handlers::login::<User>);
 }
 ```
 
@@ -122,7 +122,7 @@ The guides cover every option, error, and limit. They ship inside the crate, in 
 - [Installation](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/installation.md): your user type, the tables, the encryption key, and the cache store.
 - [Configuration and Limits](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/configuration.md): the `TWO_FACTOR_*` variables, boot checks, the time window, and the rate limits.
 - [Enabling and Confirming](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/enabling.md): the settings page, what is stored, turning it off, the `Required` middleware, and errors.
-- [The Login Challenge](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/challenge.md): starting a challenge, the challenge route, failed answers, and your own handler.
+- [The Login Challenge](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/challenge.md): starting a challenge, passing it in your challenge route, failed answers, and the optional handler.
 - [Recovery Codes](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/recovery-codes.md): what they are, how they're stored, using, counting, and regenerating them.
 - [Testing](https://github.com/sanlilab/laravel-rust-auth/blob/main/crates/laravel-two-factor/docs/testing.md): generating codes in tests, the challenge, recovery codes, and throttling.
 

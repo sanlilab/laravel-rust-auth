@@ -292,18 +292,6 @@ async fn concurrent_wrong_answers_cannot_outrun_the_throttle(app: Application) -
 }
 
 #[laravel::test(app = common::create)]
-async fn middleware_given_to_the_challenge_route_runs(app: Application) {
-    let answer = || {
-        app.post("/throttled/two-factor-challenge")
-            .header("accept", "application/json")
-            .form([("code", "123456")])
-    };
-
-    answer().await.assert_unauthorized();
-    answer().await.assert_too_many_requests();
-}
-
-#[laravel::test(app = common::create)]
 async fn an_answer_without_a_code_fails_validation_without_using_an_attempt(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     let (user, setup) = user_with_two_factor("taylor@laravel.com").await?;

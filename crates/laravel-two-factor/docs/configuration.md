@@ -18,7 +18,7 @@ The crate reads these environment variables into the `TwoFactorConfig` section:
 | `TWO_FACTOR_RECOVERY_CODES` | `recovery_codes` | How many recovery codes a user gets | `8` |
 | `TWO_FACTOR_WINDOW` | `window` | How many 30-second steps a code may be early or late | `1` |
 | `TWO_FACTOR_ATTEMPTS_PER_MINUTE` | `attempts_per_minute` | Answers one user may submit per minute, at the challenge and when confirming. A correct answer starts the count over | `5` |
-| `TWO_FACTOR_REDIRECT` | `redirect` | Where the challenge route sends a browser after the user passes | `/` |
+| `TWO_FACTOR_REDIRECT` | `redirect` | Where [`handlers::login`](challenge.md#the-challenge-route) sends a browser after the user passes, such as your dashboard. A page of your application, as Fortify's `home` is | `/` |
 
 The issuer only goes into the QR code, so changing it later relabels nothing in the apps that already scanned it, and their codes keep working. `TWO_FACTOR_RECOVERY_CODES` applies when codes are generated, so users keep the number of codes they already have until they regenerate them.
 

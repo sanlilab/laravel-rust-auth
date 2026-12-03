@@ -7,7 +7,7 @@
     - [Reading the answer](#reading-the-answer)
     - [Passing the challenge](#passing-the-challenge)
     - [When an answer fails](#when-an-answer-fails)
-- [Writing your own challenge handler](#writing-your-own-challenge-handler)
+- [The challenge handler](#the-challenge-handler)
 - [Throttling the login and the challenge](#throttling-the-login-and-the-challenge)
 - [How long a pending login lasts](#how-long-a-pending-login-lasts)
 
@@ -17,7 +17,9 @@
 A login with two-factor authentication takes two requests:
 
 1. Your login form posts the email and password to your login handler. When they're right and the user has two-factor authentication on, the handler starts a challenge instead of logging the user in, and sends the browser to your challenge page.
-2. The challenge page posts a code from the authenticator app, or a recovery code, to the challenge route. When it's right, the route logs the user in.
+2. The challenge page posts a code from the authenticator app, or a recovery code, to your challenge route. When it's right, the route logs the user in.
+
+The crate registers no routes. Both routes are your application's, at the paths you choose: the examples on this page use `/login` and `/two-factor-challenge`, the paths Fortify uses.
 
 Between the two, the user is a guest. The session holds only a pending login: who passed the password check, and whether to remember them.
 
@@ -95,7 +97,7 @@ pub async fn show(session: Session) -> Response {
         return Response::new(Redirect::to("/login"));
     }
 
-    // Render the form, which posts `code` or `recovery_code` to `/two-factor-challenge`...
+    // Render the form, which posts `code` or `recovery_code` to your challenge route...
     Response::new("Enter the code from your authenticator app.")
 }
 ```
@@ -103,7 +105,7 @@ pub async fn show(session: Session) -> Response {
 <a name="the-challenge-route"></a>
 ## The challenge route
 
-`route.two_factor_challenge::<User>()` registers `POST /two-factor-challenge`, handled by `laravel_two_factor::handlers::login::<User>`. Register it with your `web` routes, because it needs the session:
+The challenge route reads the answer with `ChallengeAnswer::from_request`, and passes the challenge with `two_factor::pass_challenge`, which checks the answer against the session's pending login, logs the user in, and returns them. What happens next is your handler's, such as redirecting to the page the user first asked for. Register it with your `web` routes, because it needs the session:
 
 ```rust
 # mod app {
@@ -122,27 +124,35 @@ pub async fn show(session: Session) -> Response {
 # use app::User;
 # async fn login() {}
 # async fn show() {}
+use laravel::auth::Auth;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
-use laravel_two_factor::TwoFactorRoutes;
+use laravel_two_factor::{self as two_factor, ChallengeAnswer};
+
+pub async fn answer(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Redirect> {
+    let answer = ChallengeAnswer::from_request(&request).await?;
+    two_factor::pass_challenge(&auth, &session, &answer).await?;
+
+    Ok(Redirect::intended(dashboard, ()))
+}
+
+async fn dashboard() -> &'static str {
+    "Dashboard"
+}
 
 pub fn routes(route: &mut Router) {
     route.post("/login", login);
     route.get("/two-factor-challenge", show);
     route
-        .two_factor_challenge::<User>()
+        .post("/two-factor-challenge", answer)
         .middleware(Throttle::per_minute(10).bucket("two-factor-challenge"));
 }
 ```
 
-The route is registered at the end of the statement, so you can give it middleware first, such as the `Throttle` above. `TwoFactorRoutes` is implemented for the framework's `Router` only.
-
-Laravel for Rust names a route by its handler, as `route:list` shows, so the route Laravel calls `two-factor.login` is `laravel_two_factor::handlers::login`. Link to it with `route!(laravel_two_factor::handlers::login::<User>)`. To serve it under another path, register the handler yourself: `route.post("/login/challenge", laravel_two_factor::handlers::login::<User>)`.
-
 <a name="reading-the-answer"></a>
 ### Reading the answer
 
-The body holds exactly one of these fields, as a form or as JSON:
+`ChallengeAnswer::from_request` reads exactly one of these fields from the body, as a form or as JSON:
 
 | Field | Holds |
 | --- | --- |
@@ -151,15 +161,17 @@ The body holds exactly one of these fields, as a form or as JSON:
 
 A body with both fields, or with neither, fails validation before any code is checked, so it takes none of the user's [attempts](configuration.md#rate-limits). A field with only spaces counts as missing.
 
+`ChallengeAnswer` is an enum of `Code(String)` and `RecoveryCode(String)`, so you can also build one from input of your own shape. Its `Debug` output hides the code.
+
 <a name="passing-the-challenge"></a>
 ### Passing the challenge
 
-When the answer is right, the route:
+When the answer is right, `pass_challenge`:
 
 1. Records the code's time step as used, or marks the recovery code used, so the same code can't log in again.
 2. Clears the user's failed attempts.
 3. Removes the pending login from the session, and logs the user in, with a "remember me" cookie when the challenge asked for one. Logging in regenerates the session ID again.
-4. Answers a request that expects JSON with `204 No Content`, and redirects a browser to `TWO_FACTOR_REDIRECT`, `/` by default.
+4. Returns the user.
 
 <a name="when-an-answer-fails"></a>
 ### When an answer fails
@@ -175,10 +187,10 @@ When the answer is right, the route:
 
 A failed answer leaves the pending login in place, so the user can try again on the same page. A `401` also answers a pending login whose user `find_for_two_factor` no longer returns, such as an account suspended meanwhile.
 
-<a name="writing-your-own-challenge-handler"></a>
-## Writing your own challenge handler
+<a name="the-challenge-handler"></a>
+## The challenge handler
 
-To do something else after the challenge, such as redirecting to the page the user first asked for, write the handler yourself. `ChallengeAnswer::from_request` reads and validates the body as the route does, and `two_factor::pass_challenge` checks the answer, logs the user in, and returns them:
+When the route has nothing of its own to do, serve the crate's handler instead of writing one. `laravel_two_factor::handlers::login::<User>` reads the answer and passes the challenge as above, then redirects a browser to `TWO_FACTOR_REDIRECT`, `/` by default, and answers a request that expects JSON with `204 No Content`. It fails the same ways:
 
 ```rust
 # mod app {
@@ -195,27 +207,18 @@ To do something else after the challenge, such as redirecting to the page the us
 # }
 # }
 # use app::User;
-use laravel::auth::Auth;
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
-use laravel_two_factor::{self as two_factor, ChallengeAnswer};
-
-pub async fn answer(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Redirect> {
-    let answer = ChallengeAnswer::from_request(&request).await?;
-    two_factor::pass_challenge(&auth, &session, &answer).await?;
-
-    Ok(Redirect::intended(dashboard, ()))
-}
-
-async fn dashboard() -> &'static str {
-    "Dashboard"
-}
+use laravel_two_factor::handlers;
 
 pub fn routes(route: &mut Router) {
-    route.post("/two-factor-challenge", answer);
+    route
+        .post("/two-factor-challenge", handlers::login::<User>)
+        .middleware(Throttle::per_minute(10).bucket("two-factor-challenge"));
 }
 ```
 
-`ChallengeAnswer` is an enum of `Code(String)` and `RecoveryCode(String)`, so you can also build one from input of your own shape. Its `Debug` output hides the code. `pass_challenge` fails the same ways the route does, [listed above](#when-an-answer-fails).
+`TWO_FACTOR_REDIRECT` is a page of your application, such as your dashboard, as Fortify's `home` setting is. Laravel for Rust names a route by its handler, as `route:list` shows, so link to the route with `route!(laravel_two_factor::handlers::login::<User>)`.
 
 <a name="throttling-the-login-and-the-challenge"></a>
 ## Throttling the login and the challenge
@@ -223,7 +226,7 @@ pub fn routes(route: &mut Router) {
 The crate limits wrong answers per user, as [Rate limits](configuration.md#rate-limits) describes. Two more limits are yours:
 
 - Throttle failed passwords in your login handler, as the framework's `authentication.md` guide shows in Throttling login attempts. A second factor doesn't make a weak password check safe: an attacker who gets past it can spend the user's challenge attempts, and the user's own answers stay throttled for as long as the attacker keeps sending wrong ones.
-- Give the challenge route a `Throttle` per client, as [the route above](#the-challenge-route) does, so one client's answers are limited across every pending login it holds, on top of each user's own limit.
+- Give the challenge route a `Throttle` per client, as [the routes above](#the-challenge-route) do, so one client's answers are limited across every pending login it holds, on top of each user's own limit.
 
 <a name="how-long-a-pending-login-lasts"></a>
 ## How long a pending login lasts

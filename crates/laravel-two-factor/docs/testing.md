@@ -13,7 +13,7 @@
 
 Nothing in this crate needs faking. A test turns two-factor authentication on for real, computes the codes the user's app would show from the setup key, and sends them to your routes. The secrets and codes live in the test's database, which the framework rolls back when the test ends, and the rate limit counters live in the test application's own cache.
 
-The examples use the `User` model from [Installation](installation.md#your-user-type), the settings routes from [Enabling and Confirming](enabling.md), and the login handler and routes from [The Login Challenge](challenge.md). They import `User` from your application. The framework's `testing.md` guide covers the rest of the test setup.
+The examples use the `User` model from [Installation](installation.md#your-user-type), the settings routes from [Enabling and Confirming](enabling.md), the login handler from [The Login Challenge](challenge.md#starting-a-challenge), and `handlers::login` served at `POST /two-factor-challenge`, as [The challenge handler](challenge.md#the-challenge-handler) shows. The paths are the application's. They import `User` from your application. The framework's `testing.md` guide covers the rest of the test setup.
 
 <a name="generating-codes-in-tests"></a>
 ## Generating codes in tests

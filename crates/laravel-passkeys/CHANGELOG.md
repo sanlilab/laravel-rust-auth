@@ -2,7 +2,7 @@
 
 Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-03)
 
 The crate is a library the application wires itself: it registers no routes and knows no URLs.
 

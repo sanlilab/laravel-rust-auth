@@ -122,4 +122,4 @@ Agents never publish. The maintainer does. To prepare:
 2. Pass the gate script.
 3. Run `cargo semver-checks` if installed, once a previous release exists.
 4. Read `cargo package --list -p <crate>` for stray or missing files.
-5. Finish with `cargo publish --dry-run --workspace`.
+5. Finish with `cargo publish --dry-run --workspace`. When a crate can't build without one of several features, as with `.cargo/hack-flags`, add `--all-features` so the verification build has a driver, and use the same flags for the real publish.

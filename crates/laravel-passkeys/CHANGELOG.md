@@ -2,6 +2,14 @@
 
 Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.3.0 (2026-12-06)
+
+### Breaking
+
+- Requires `laravel-rust` 0.2. An application on `laravel-rust` 0.1 stays on `laravel-passkeys` 0.2.
+
+No public item, migration, route or variable changes.
+
 ## 0.2.0 (2026-12-03)
 
 The crate is a library the application wires itself: it registers no routes and knows no URLs.

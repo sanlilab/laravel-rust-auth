@@ -7,6 +7,8 @@ use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel_api_tokens::{Abilities, AccessToken, ApiTokens, ApiTokensServiceProvider, HasApiTokens};
 
+laravel::db::migrations!(fn migrations = "tests/migrations");
+
 #[model]
 #[derive(Authenticatable)]
 pub(crate) struct User {
@@ -67,7 +69,7 @@ pub(crate) fn configure() -> ApplicationBuilder {
             app.instance(ApiTokens::<User>::new());
             app.instance(ApiTokens::<Admin>::new());
         })
-        .with_migrations(laravel::db::migrations!("tests/migrations"))
+        .with_migrations(migrations())
         .with_auth(|auth, _| {
             auth.session::<laravel::model::Users<User>>();
         })

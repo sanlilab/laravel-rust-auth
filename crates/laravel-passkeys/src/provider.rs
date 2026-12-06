@@ -6,6 +6,8 @@ use crate::config::PasskeysConfig;
 use crate::error::PasskeyError;
 use crate::relying_party::RelyingParty;
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// Registers passkeys: the `PASSKEYS_*` configuration, the `passkeys` table's migration, and
 /// the WebAuthn relying party.
 ///
@@ -30,7 +32,7 @@ impl ServiceProvider for PasskeysServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         app.singleton(async |app| RelyingParty::from_config(app.config()));
-        app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.migrations().add(migrations());
     }
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {

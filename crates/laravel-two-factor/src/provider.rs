@@ -6,6 +6,8 @@ use crate::config::TwoFactorConfig;
 use crate::error::TwoFactorError;
 use crate::totp;
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// Registers two-factor authentication: the `TWO_FACTOR_*` configuration and the migrations
 /// for the `two_factor_credentials` and `two_factor_recovery_codes` tables.
 ///
@@ -28,7 +30,7 @@ impl ServiceProvider for TwoFactorServiceProvider {
     }
 
     fn register(&self, app: &mut Registrar) {
-        app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.migrations().add(migrations());
     }
 
     fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {

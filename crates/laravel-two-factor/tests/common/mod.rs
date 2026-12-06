@@ -11,6 +11,8 @@ use laravel_two_factor::{
     self as two_factor, Required, Setup, TwoFactorAuthenticatable, TwoFactorServiceProvider, handlers,
 };
 
+laravel::db::migrations!(fn migrations = "tests/migrations");
+
 #[model]
 #[derive(Authenticatable)]
 pub(crate) struct User {
@@ -66,7 +68,7 @@ pub(crate) fn base() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(TwoFactorServiceProvider);
         })
-        .with_migrations(laravel::db::migrations!("tests/migrations"))
+        .with_migrations(migrations())
         .with_auth(|auth, _| {
             auth.session::<laravel::model::Users<User>>();
         })

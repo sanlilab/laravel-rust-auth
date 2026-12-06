@@ -13,6 +13,8 @@ use webauthn_authenticator_rs::WebauthnAuthenticator;
 use webauthn_authenticator_rs::prelude::{CreationChallengeResponse, RequestChallengeResponse, Url};
 use webauthn_authenticator_rs::softpasskey::SoftPasskey;
 
+laravel::db::migrations!(fn migrations = "tests/migrations");
+
 pub(crate) const ORIGIN: &str = "http://localhost";
 
 #[model]
@@ -65,7 +67,7 @@ pub(crate) fn base() -> ApplicationBuilder {
             providers.add(PasskeysServiceProvider);
             providers.add(TwoFactorServiceProvider);
         })
-        .with_migrations(laravel::db::migrations!("tests/migrations"))
+        .with_migrations(migrations())
         .with_auth(|auth, _| {
             auth.session::<laravel::model::Users<User>>();
         })

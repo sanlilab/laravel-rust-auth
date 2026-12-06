@@ -137,7 +137,7 @@ The [rate limit](configuration.md#rate-limits) on answers keeps its counters in 
 <a name="cargo-features"></a>
 ## Cargo features
 
-An application needs none of these: its own `laravel-rust` database driver feature is enough. They exist so the crate builds on its own, because `laravel-rust` 0.1 doesn't compile with its `database` feature unless a driver is enabled too.
+An application needs none of these: its own `laravel-rust` database driver feature is enough. They exist so the crate builds on its own, because `laravel-rust` doesn't compile with its `database` feature unless a driver is enabled too.
 
 | Feature | Enables |
 | --- | --- |

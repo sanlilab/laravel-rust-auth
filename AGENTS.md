@@ -1,6 +1,6 @@
 # laravel-rust-auth
 
-Community authentication packages for Laravel for Rust (`laravel-rust`, pinned 0.1.x). A Cargo workspace; every crate under `crates/` is published on its own.
+Community authentication packages for Laravel for Rust (`laravel-rust`, pinned 0.2.x). A Cargo workspace; every crate under `crates/` is published on its own.
 
 - `crates/laravel-two-factor`: TOTP two-factor authentication with recovery codes (built on `totp-rs`).
 - `crates/laravel-passkeys`: passwordless login with passkeys (built on `webauthn-rs`).

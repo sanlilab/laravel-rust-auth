@@ -12,6 +12,7 @@ Everything `pub` is a promise that holds until the next breaking release. Users 
 - Start private. Use `pub(crate)` inside the crate and `pub` only for what the usage example needs. The `unreachable_pub` lint keeps this honest.
 - `lib.rs` is the table of contents: private `mod` lines, then explicit `pub use` lines. One path per item, no glob re-exports, no prelude module.
 - Keep struct fields private. A struct whose fields are all public can never gain a field. Plain data that must have public fields gets `#[non_exhaustive]` and a constructor.
+- A package is a library first and provides no endpoints. It registers no routes, its browser package has no default URLs, and no config default names a route of its own: the application chooses every path. The work is plain public functions the application calls from its own handlers and business logic. Ready-made handlers, if any, are optional wrappers of a few lines over those functions, and every security rule lives in the functions, so it holds whichever entry point the application uses.
 - Keep wrapped crates out of signatures. A foreign type in your API ties your major version to that crate's. Take and return your own types and convert at the boundary. `std` types and the framework's types (`laravel::...`) are the exceptions, since the framework is what you plug into. When users need the raw client, give one clearly named escape hatch and document that it follows the wrapped crate's versions.
 
 ## What breaks users

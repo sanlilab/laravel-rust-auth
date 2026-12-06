@@ -45,7 +45,7 @@ license = "MIT"
 repository = "https://github.com/owner/repo"
 
 [workspace.dependencies]
-laravel-rust = { version = "0.1.4", default-features = false }
+laravel-rust = { version = "0.2.0", default-features = false }
 serde = { version = "1.0.219", features = ["derive"] }
 tokio = { version = "1.44", default-features = false }
 ```
@@ -85,6 +85,8 @@ tokio = { workspace = true, features = ["time"] }
 2. **The lower bound is the version you built against**, as in `serde = "1.0.219"`. Writing `"1"` claims support for releases nobody tested.
 3. **Exact versions live in `Cargo.lock`**, which is committed. That gives reproducible builds here without constraining users.
 4. **New versions wait two weeks.** The cooldown in `.cargo/config.toml` makes the resolver skip anything younger, so `cargo add` and `cargo update` stay inside the rule on their own.
+   `laravel-rust` is the exception. An application on a new framework minor can't install a package that still requires the old one, so follow it the day it ships: `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update -p laravel-rust`, then the gates. The committed lockfile keeps it resolved.
+   Require one framework minor, never a range across two such as `>=0.1.4, <0.3`. Cargo resolves the range to the newest minor, so an application on 0.1 gets a second copy of the framework and the package's types stop matching its own. A new framework minor is therefore a breaking release of every package.
 5. **Defaults off, features named.** Declare `default-features = false` in the workspace and enable per crate exactly what that crate uses. Tokio never gets `full`.
 6. **A dependency must earn its place.** It is popular and maintained, and neither std nor `laravel-rust` already does the job. `cargo tree -d` shows duplicates worth avoiding.
 7. **Private by default.** A crate whose types appear in your signatures is a public dependency, and its major release becomes yours. See `rust-library-api`.
@@ -120,6 +122,6 @@ Agents never publish. The maintainer does. To prepare:
 
 1. Update `CHANGELOG.md`. A `0.y.z` crate bumps `y` for a breaking change and `z` otherwise.
 2. Pass the gate script.
-3. Run `cargo semver-checks` if installed, once a previous release exists.
+3. Run `cargo semver-checks` if installed, once a previous release exists. It resolves the baseline with `cargo update`, so while a dependency's only matching release is younger than the cooldown it fails with `failed to select a version`. Run it with `CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE="0 days"` then; the lockfile still decides what ships. After a breaking bump it reports `no semver update required`, so add `--release-type minor` to list the breaking changes and check each is intended.
 4. Read `cargo package --list -p <crate>` for stray or missing files.
 5. Finish with `cargo publish --dry-run --workspace`. When a crate can't build without one of several features, as with `.cargo/hack-flags`, add `--all-features` so the verification build has a driver, and use the same flags for the real publish.

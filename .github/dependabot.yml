@@ -1,0 +1,31 @@
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # Same two-week wait as .cargo/config.toml. Security updates ignore it, and the
+    # framework is followed the day it ships.
+    cooldown:
+      default-days: 14
+      exclude:
+        - "laravel-rust*"
+    groups:
+      compatible:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - "laravel-rust*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -13,6 +13,10 @@ No dependencies. The crate doesn't need this package: any client that speaks its
 the browser's own `PublicKeyCredential.parseCreationOptionsFromJSON` and `toJSON()`, works too, as
 the crate's guide on the browser side shows. The package helps in browsers that lack those methods.
 
+The Laravel Go package [`passkeys`](https://github.com/sanlilab/laravel-go-auth/tree/main/passkeys)
+speaks the same JSON, so these helpers work with its routes too. Its routes are at the same default
+paths as the examples below.
+
 ```shell
 npm install @sanlilab/laravel-passkeys
 ```

@@ -2,6 +2,18 @@
 
 Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.4.0 (2026-12-14)
+
+### Breaking
+
+- Requires `laravel-rust` 0.3. An application on `laravel-rust` 0.2 stays on `laravel-passkeys` 0.3.
+
+### Changed
+
+- A request without a valid CSRF token gets `403` with an `X-CSRF-Error: token-mismatch` header, where `laravel-rust` 0.2 answered `419`. A client that checked for `419` reads that header instead.
+
+No public item, migration, route or variable changes.
+
 ## 0.3.0 (2026-12-06)
 
 ### Breaking

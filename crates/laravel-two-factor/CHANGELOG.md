@@ -2,6 +2,18 @@
 
 Notable changes to `laravel-two-factor`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.4.0 (2026-12-14)
+
+### Breaking
+
+- Requires `laravel-rust` 0.3. An application on `laravel-rust` 0.2 stays on `laravel-two-factor` 0.3.
+
+### Changed
+
+- Requires `qrcode` 0.15.
+
+No public item, migration, route or variable changes.
+
 ## 0.3.0 (2026-12-06)
 
 ### Breaking

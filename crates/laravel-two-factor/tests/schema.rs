@@ -3,7 +3,7 @@
 #[expect(dead_code, reason = "this test only migrates the database, so it uses no helpers")]
 mod common;
 
-use laravel::db::{self, AnyConnection};
+use laravel::db::{self, Connection};
 
 /// PostgreSQL cuts longer names short, and MySQL refuses names over 64 characters.
 const NAME_LIMIT: usize = 63;
@@ -48,7 +48,7 @@ async fn index_and_foreign_key_names() -> laravel::Result<Vec<String>> {
 }
 
 /// SQLite doesn't report the names of foreign keys, but keeps them in each table's SQL.
-async fn sqlite_foreign_key_names(connection: &AnyConnection) -> laravel::Result<Vec<String>> {
+async fn sqlite_foreign_key_names(connection: &Connection) -> laravel::Result<Vec<String>> {
     let mut names = Vec::new();
 
     for table in connection

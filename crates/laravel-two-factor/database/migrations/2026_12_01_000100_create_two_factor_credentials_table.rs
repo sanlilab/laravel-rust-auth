@@ -1,6 +1,6 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub(crate) async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub(crate) async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("two_factor_credentials", |table| {
             table.id();

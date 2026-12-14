@@ -45,9 +45,9 @@ Errors come back with the framework's JSON error body, `{ "message": "..." }`, p
 | Status | When |
 | --- | --- |
 | `401` | A guest called a route that manages passkeys |
+| `403` | The CSRF token is missing or wrong. The response has an `X-CSRF-Error: token-mismatch` header |
 | `404` | The passkey to delete isn't one of the user's |
 | `409` | `PasskeyError::AlreadyRegistered`: the credential is already stored |
-| `419` | The CSRF token is missing or wrong |
 | `422` | A validation error on `name` or `credential`, `PasskeyError::NoCeremony` (ask for new options), or `PasskeyError::Rejected` (the passkey didn't verify) |
 | `429` | The client has used up a [rate limit](security.md#rate-limits). The response has a `Retry-After` header |
 | `500` | `PasskeyError::Configuration`, or the database failed |
@@ -127,7 +127,7 @@ Then start a login with `mediation: "conditional"` when the page loads, once `Pu
 <a name="csrf-protection"></a>
 ## CSRF protection
 
-Serve the passkey routes in your `web` group, so the framework's CSRF protection covers them, as it does every other form. A client sends the token as the framework's `csrf.md` guide describes: the `XSRF-TOKEN` cookie's value in an `X-XSRF-TOKEN` header, as the example above does, or the content of a `<meta name="csrf-token">` tag in an `X-CSRF-TOKEN` header. A request without it fails with `419`.
+Serve the passkey routes in your `web` group, so the framework's CSRF protection covers them, as it does every other form. A client sends the token as the framework's `csrf.md` guide describes: the `XSRF-TOKEN` cookie's value in an `X-XSRF-TOKEN` header, as the example above does, or the content of a `<meta name="csrf-token">` tag in an `X-CSRF-TOKEN` header. A request without it fails with `403` and an `X-CSRF-Error: token-mismatch` header.
 
 <a name="the-browser-package"></a>
 ## The browser package

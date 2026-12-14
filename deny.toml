@@ -3,9 +3,7 @@
 [advisories]
 # Known vulnerabilities and unmaintained crates fail the gate. Ignore one only with its
 # RUSTSEC id and the reason it does not apply.
-ignore = [
-    { id = "RUSTSEC-2023-0071", reason = "The Marvin attack recovers an RSA private key from decryption or signing timings. rsa 0.10.0-rc.19 arrives through webauthn-rs 0.6.2 and crypto-glue 0.2.2, and WebAuthn verification only uses public keys. crypto-glue 0.2.3 depends on the fixed rsa 0.10.0 and passes the two-week cooldown on 2026-12-10: update the lockfile then and drop this ignore." },
-]
+ignore = []
 
 [licenses]
 # Permissive licenses a MIT-licensed crate can depend on. Anything else fails and needs a decision.

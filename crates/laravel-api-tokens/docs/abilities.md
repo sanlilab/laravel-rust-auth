@@ -105,7 +105,7 @@ pub async fn index() -> laravel::Result<&'static str> {
 }
 ```
 
-Such a route needs a middleware of your own that authenticates both kinds of request: `Authenticate::via::<ApiTokens<User>>()` authenticates only tokens, the framework's `Authenticate` only the session, and the crate has no middleware that accepts either.
+Authenticate such a route with `Authenticate::via::<ApiTokens<User>>().or_session()`: it tries the token first and falls back to the session. The fallback reads the session, so the route needs one, as the framework's `authentication.md` guide describes under fallback guards.
 
 <a name="errors"></a>
 ## Errors

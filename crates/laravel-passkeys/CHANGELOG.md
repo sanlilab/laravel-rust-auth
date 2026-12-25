@@ -2,6 +2,14 @@
 
 Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.5.0 (2026-12-25)
+
+### Breaking
+
+- Requires `laravel-rust` 0.4. An application on `laravel-rust` 0.3 stays on `laravel-passkeys` 0.4.
+
+No public item, migration, route or variable changes.
+
 ## 0.4.0 (2026-12-14)
 
 ### Breaking

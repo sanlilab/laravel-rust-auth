@@ -23,6 +23,36 @@ async fn a_token_authenticates_its_owner(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test(app = common::create)]
+async fn a_route_may_take_a_token_or_the_session(app: Application) -> laravel::Result<()> {
+    let user = user("taylor@laravel.com").await?;
+    let token = user.create_token("laptop", ["*"]).await?;
+
+    app.get("/either/me")
+        .token(token.plain_text.as_str())
+        .await
+        .assert_ok()
+        .assert_json(json!({ "email": "taylor@laravel.com", "token": "laptop" }));
+
+    app.get("/either/me")
+        .header("accept", "application/json")
+        .await
+        .assert_unauthorized();
+
+    let login = app
+        .post("/login")
+        .form([("email", "taylor@laravel.com"), ("password", "password")])
+        .await;
+    login.assert_redirect_to("/");
+    app.get("/either/me")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_json(json!({ "email": "taylor@laravel.com", "token": null }));
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn using_a_token_records_when_it_was_last_used(app: Application) -> laravel::Result<()> {
     let user = user("taylor@laravel.com").await?;
     let token = user.create_token("laptop", ["*"]).await?;

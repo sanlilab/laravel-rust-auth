@@ -2,6 +2,19 @@
 
 Notable changes to `laravel-api-tokens`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.4.0 (2026-12-25)
+
+### Breaking
+
+- Requires `laravel-rust` 0.4. An application on `laravel-rust` 0.3 stays on `laravel-api-tokens` 0.3.
+- `ApiTokens::user`, the `RequestGuard` method, takes `&mut Request`, as the framework's trait now does. Only code that calls the guard itself changes.
+
+### Changed
+
+- The abilities guide authenticates a route that takes a token or the session with the framework's new `Authenticate::via::<ApiTokens<User>>().or_session()`.
+
+No migration, route or variable changes.
+
 ## 0.3.0 (2026-12-14)
 
 ### Breaking

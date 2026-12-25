@@ -1,10 +1,11 @@
 //! The test application: a `User` model with API tokens and a few routes.
 
-use laravel::auth::{Authenticatable, Authenticate, RememberToken};
+use laravel::auth::{Auth, Authenticatable, Authenticate, RememberToken};
 use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use laravel::hash::{Password, PasswordHash};
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
+use laravel::validation::invalid;
 use laravel_api_tokens::{Abilities, AccessToken, ApiTokens, ApiTokensServiceProvider, HasApiTokens};
 
 laravel::db::migrations!(fn migrations = "tests/migrations");
@@ -92,6 +93,10 @@ pub(crate) fn configure() -> ApplicationBuilder {
                 });
             });
             routing.web(|route| {
+                route.post("/login", login);
+                route
+                    .get("/either/me", me)
+                    .middleware(Authenticate::via::<ApiTokens<User>>().or_session());
                 route
                     .get("/session-servers", async || "servers")
                     .middleware((Authenticate, Abilities::all(["servers:read"])));
@@ -110,6 +115,22 @@ fn database_url() -> String {
 
 pub(crate) fn create() -> Application {
     configure().create()
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub(crate) struct LoginForm {
+    email: String,
+    password: Password,
+}
+
+async fn login(auth: Auth<User>, Valid(form): Valid<LoginForm>) -> laravel::Result<Redirect> {
+    let Some(user) = auth.validate(&form.email, &form.password).await? else {
+        invalid!(email => "These credentials do not match our records.");
+    };
+    auth.login(&user).await?;
+
+    Ok(Redirect::to("/"))
 }
 
 async fn admin_me(Authenticated(admin): Authenticated<Admin>) -> String {

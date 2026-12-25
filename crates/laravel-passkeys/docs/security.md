@@ -76,7 +76,7 @@ Two logins with the same security key that race each other, such as from two bro
 <a name="rate-limits"></a>
 ## Rate limits
 
-A login is open to anyone, so both login functions count the client's requests, per IP address, before they do any work. The counting lives in the functions, so it holds whichever handler calls them:
+A login is open to anyone, so both login functions count the client's requests, per IPv4 address or IPv6 `/64` network, before they do any work. The counting lives in the functions, so it holds whichever handler calls them:
 
 | Function | Limit | Default | Counts |
 | --- | --- | --- | --- |
@@ -85,9 +85,9 @@ A login is open to anyone, so both login functions count the client's requests, 
 
 - The framework counts with a token bucket: a client with a limit of ten can send ten requests at once, and then one more every six seconds.
 - A request over the limit gets a `429 Too Many Requests` with a `Retry-After` header and the framework's `TooManyAttempts` error. It stores no ceremony and verifies nothing. The functions `login_options` and `verify_login` count, so the limits hold whichever handler calls them. A login body that fails validation never reaches `verify_login`, so it isn't counted, and costs no more than any other invalid form.
-- The IP address is the one `request.ip()` returns. Behind a load balancer or a proxy, configure the framework's trusted proxies, as its `middleware.md` guide describes, or every client shares the proxy's address and one limit.
+- The address is the one `request.ip_network()` returns: an IPv4 address, or the `/64` network of an IPv6 address, since one IPv6 client usually holds a whole `/64`. Behind a load balancer or a proxy, configure the framework's trusted proxies, as its `middleware.md` guide describes, or every client shares the proxy's address and one limit.
 
-The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A session keeps only its latest ceremony, as [Ceremonies](#ceremonies) explains, so only requests that start new sessions add to the count. A client with many addresses gets a limit for each. To cap passkey logins across all clients, give your login routes a global `Throttle`, as [Managing Passkeys](managing.md#middleware-for-your-routes) shows. The options limit is the higher one because every login starts with options, and a login page that offers passkeys in its autofill asks for options on every visit. Its count doesn't start over after a successful login, because a client with one working passkey could then store ceremonies without end.
+The options limit bounds the cache. Each request for options stores a ceremony for five minutes, so with the default one address or network can have at most about 180 ceremonies waiting: 30 at once, and then 30 a minute. A session keeps only its latest ceremony, as [Ceremonies](#ceremonies) explains, so only requests that start new sessions add to the count. A client with addresses in many networks gets a limit for each. To cap passkey logins across all clients, give your login routes a global `Throttle`, as [Managing Passkeys](managing.md#middleware-for-your-routes) shows. The options limit is the higher one because every login starts with options, and a login page that offers passkeys in its autofill asks for options on every visit. Its count doesn't start over after a successful login, because a client with one working passkey could then store ceremonies without end.
 
 Guessing isn't what the login limit stops: a signature can't be guessed. It keeps one client from making the server verify signatures and query the database without end. A successful login starts the client's count over, as a correct two-factor code does, so people who share an address, such as an office network, don't use up each other's attempts by logging in. A client with a working passkey can start its own count over the same way, but that only lets it fail more often: it still can't guess a signature.
 

@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::net::Ipv6Addr;
+
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -225,6 +227,28 @@ async fn a_client_asking_for_login_options_too_often_is_throttled_before_anythin
         .assert_ok();
 
     Ok(())
+}
+
+fn two_login_options_a_minute() -> Application {
+    common::configure()
+        .with_env("PASSKEYS_LOGIN_OPTIONS_PER_MINUTE", "2")
+        .create()
+}
+
+#[laravel::test(app = two_login_options_a_minute)]
+async fn addresses_in_one_ipv6_network_share_a_limit(app: Application) {
+    let ask_from = |network: u16, host: u16| {
+        app.post("/passkeys/login/options")
+            .with_ip(Ipv6Addr::new(0x2001, 0xdb8, 0, network, 0, 0, 0, host))
+    };
+
+    ask_from(1, 1).await.assert_ok();
+    ask_from(1, 2).await.assert_ok();
+    ask_from(1, 3)
+        .await
+        .assert_too_many_requests()
+        .assert_error::<TooManyAttempts>();
+    ask_from(2, 1).await.assert_ok();
 }
 
 /// Answers without the session that asked for options, so every attempt fails after it's counted.

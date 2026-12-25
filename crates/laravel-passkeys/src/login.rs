@@ -66,7 +66,7 @@ impl LoginResponse {
 ///
 /// The ceremony waits five minutes for [`verify_login`], for this session. Asking again replaces
 /// the session's earlier login. Each call counts against the client's
-/// `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE`, by `request.ip()`, before anything is stored.
+/// `PASSKEYS_LOGIN_OPTIONS_PER_MINUTE`, by `request.ip_network()`, before anything is stored.
 ///
 /// # Errors
 ///
@@ -76,7 +76,7 @@ impl LoginResponse {
 pub async fn login_options(session: &Session, request: &Request) -> laravel::Result<LoginOptions> {
     let per_minute = laravel::config().section::<PasskeysConfig>().login_options_per_minute;
     rate_limit::attempt(
-        &format!("passkeys:login-options:{}", request.ip()),
+        &format!("passkeys:login-options:{}", request.ip_network()),
         Limit::per_minute(per_minute),
     )
     .await??;
@@ -97,7 +97,7 @@ pub async fn login_options(session: &Session, request: &Request) -> laravel::Res
 /// Log them in with `auth.login`, start a two-factor challenge, or refuse them: what follows is the
 /// application's choice.
 ///
-/// Each call counts against the client's `PASSKEYS_ATTEMPTS_PER_MINUTE`, by `request.ip()`,
+/// Each call counts against the client's `PASSKEYS_ATTEMPTS_PER_MINUTE`, by `request.ip_network()`,
 /// before anything is checked, and a verified passkey starts the count over. The passkey must
 /// belong to a user of type `U` under the user handle the answer names, and its signature
 /// counter must rise for authenticators that keep one.
@@ -115,7 +115,7 @@ pub async fn verify_login<U: PasskeyUser>(
     credential: &LoginCredential,
 ) -> laravel::Result<U> {
     let per_minute = laravel::config().section::<PasskeysConfig>().attempts_per_minute;
-    let attempts = format!("passkeys:login:{}", request.ip());
+    let attempts = format!("passkeys:login:{}", request.ip_network());
     rate_limit::attempt(&attempts, Limit::per_minute(per_minute)).await??;
 
     let state: DiscoverableAuthentication = ceremony::finish(session, AUTHENTICATION).await?;

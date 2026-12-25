@@ -2,6 +2,18 @@
 
 Notable changes to `laravel-passkeys`. A `0.y.z` release bumps `y` for a breaking change and `z` otherwise.
 
+## 0.6.0 (2026-12-25)
+
+### Breaking
+
+- Requires `laravel-rust` 0.5. An application on `laravel-rust` 0.4 stays on `laravel-passkeys` 0.5.
+
+### Changed
+
+- `login_options` and `verify_login` count an IPv6 client by its `/64` network, through the framework's new `request.ip_network()`, as the framework's own limits now do. One client usually holds a whole `/64`, and could change its address to get a new limit. IPv4 clients are still counted per address.
+
+No public item, migration, route or variable changes.
+
 ## 0.5.0 (2026-12-25)
 
 ### Breaking

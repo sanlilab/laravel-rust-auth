@@ -26,7 +26,7 @@ The server's two steps are the functions `login_options` and `verify_login`. Bot
 - `laravel_passkeys::login_options(&session, &request)` starts a login, and returns the `LoginOptions` to send to the browser.
 - `laravel_passkeys::verify_login::<User>(&session, &request, &credential)` verifies the browser's answer and returns the passkey's owner, without logging them in. What happens next is yours: log them in, start a [two-factor challenge](two-factor.md), record the login, or refuse them.
 
-`LoginCredential` is the browser's answer, a field of a `#[laravel::input]` struct like any other. Both functions count the client's requests by its IP address, so they take the request as well. `ValidRequest<T>` gives a handler the validated input together with the request:
+`LoginCredential` is the browser's answer, a field of a `#[laravel::input]` struct like any other. Both functions count the client's requests by its IPv4 address or IPv6 `/64` network, so they take the request as well. `ValidRequest<T>` gives a handler the validated input together with the request:
 
 ```rust
 # mod app {
